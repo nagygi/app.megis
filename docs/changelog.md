@@ -2,7 +2,7 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
-## 1.124 · – · 2026-12-01
+## 1.124 · 7c648fd · 2026-12-01
 
 Egy csapatdiagnózisnak több egyenrangú vezetője lehet, például két társalapítónak (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése).
 
