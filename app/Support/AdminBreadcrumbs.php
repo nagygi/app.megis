@@ -34,6 +34,7 @@ class AdminBreadcrumbs
         'admin.organizations.processes',
         'admin.organizations.external-clients',
         'admin.organizations.diagnoses',
+        'admin.organizations.invitations',
     ];
 
     /**

@@ -131,6 +131,8 @@ Egy felhasználónak több címkéje is lehet.
 - **Meghívó (új felhasználó):** „{Admin} meghívott a mégis-be, a {Szervezet} felhasználójaként. [Regisztráció]”
 - **Hozzáadás (meglévő felhasználó):** „Hozzáadtunk a {Szervezet} szervezethez a mégis-ben. [Belépés]”
 
+Ez a két szöveg az alapértelmezett. A tárgyat és a szöveget szervezetenként át lehet írni a Meghívók fülön: [36](36-meghivo-levelek-szovege.md).
+
 ## Nincs benne
 
 - Regisztráció és a meghívó link kezelése (lejárat): 14.

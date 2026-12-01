@@ -52,6 +52,7 @@ it('renders every admin page for a superadmin with a page heading', function (Cl
     'process occasions' => fn (array $models) => route('admin.organizations.process-occasions', [$models['organization'], Process::factory()->for($models['organization'])->create()]),
     'new process' => fn (array $models) => route('admin.organizations.processes.create', $models['organization']),
     'organization diagnoses' => fn (array $models) => route('admin.organizations.diagnoses', $models['organization']),
+    'organization invitations' => fn (array $models) => route('admin.organizations.invitations', $models['organization']),
     'external clients' => fn () => route('admin.organizations.external-clients', Organization::factory()->withExternalClients()->create()),
     'new external client' => fn () => route('admin.organizations.external-clients.create', Organization::factory()->withExternalClients()->create()),
     'edit external client' => fn () => route('admin.organizations.external-clients.edit', [($client = ExternalClient::factory()->create())->organization, $client]),

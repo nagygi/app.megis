@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['type', 'name', 'slug', 'description', 'contact_admin_id', 'product_id', 'headcount_limit', 'process_recommendation', 'external_clients_enabled'])]
+#[Fillable(['type', 'name', 'slug', 'description', 'contact_admin_id', 'product_id', 'headcount_limit', 'process_recommendation', 'external_clients_enabled', 'invitation_texts'])]
 class Organization extends Model
 {
     /** @use HasFactory<OrganizationFactory> */
@@ -33,6 +33,7 @@ class Organization extends Model
             'type' => OrganizationType::class,
             'headcount_limit' => 'integer',
             'external_clients_enabled' => 'boolean',
+            'invitation_texts' => 'array',
             'deactivated_at' => 'datetime',
             'last_activity_at' => 'datetime',
         ];

@@ -170,6 +170,7 @@ return [
             'processes' => 'Folyamatok',
             'external-clients' => 'Ügyfelek',
             'diagnoses' => 'Diagnózisok',
+            'invitations' => 'Meghívók',
         ],
         'external_clients_enabled' => 'Ügyfélmérés',
         'external_clients_enabled_help' => 'Bekapcsolva megjelenik az Ügyfelek fül: felveheted a szervezet ügyfeleit, és a diagnózisokban az ő véleményüket is kikérheted.',
@@ -236,6 +237,58 @@ return [
         'run_count' => 'Ügyfelek: :answered / :total válaszolt',
         'reading_figure' => 'Ügyfél szemével: :score · :answers válasz',
         'reading_no_data' => 'Ügyfél szemével: nincs adat',
+    ],
+
+    // The organization's Meghívók tab (36 · 36.1).
+    'invitations' => [
+        'intro' => 'A szervezet meghívó leveleinek tárgya és szövege. A mezőkben az alapértelmezett szöveg áll: átírhatod, és ha egy mezőt üresen hagysz, az alapértelmezett megy ki. A kapcsos zárójeles helyettesítők helyére a levélben a valódi adat kerül.',
+        'custom' => 'Saját szöveg',
+        'fields' => [
+            'subject' => 'Tárgy',
+            'body' => 'Szöveg',
+            'body_new' => 'Szöveg, ha még nincs fiókja',
+            'body_existing' => 'Szöveg, ha már van fiókja',
+        ],
+        'placeholders_label' => 'Helyettesítők:',
+        'placeholders' => [
+            'küldő' => 'aki a meghívót küldi',
+            'szervezet' => 'a szervezet neve',
+            'alany' => 'akiről a diagnózis szól: a csapat, a személy vagy a szervezet neve',
+            'vezető' => 'a diagnózis vezetője',
+            'perc' => 'hány perc a kitöltés',
+            'dátum' => 'meddig lehet válaszolni',
+        ],
+        'mails' => [
+            'client_invitation' => [
+                'title' => 'Regisztrációs meghívó',
+                'when' => 'Az új felhasználó kapja, amikor meghívod a szervezetbe.',
+                'fixed' => 'A szöveg alatt a „:action” gomb, és: „:validity”',
+            ],
+            'organization_added' => [
+                'title' => 'Hozzáadás a szervezethez',
+                'when' => 'Az kapja, akinek már van fiókja a mégis-ben, amikor hozzáadod a szervezethez.',
+                'fixed' => 'A szöveg alatt a „:action” gomb.',
+            ],
+            'diagnosis_leader' => [
+                'title' => 'A diagnózis vezetőjének',
+                'when' => 'A vezető kapja, amikor elindítod a diagnózist, vagy új vezetőt választasz.',
+                'fixed' => 'A szöveg alatt a kitöltés ideje és a határidő, a „:action” gomb, és ha még nincs fiókja: „:validity”',
+            ],
+            'diagnosis_peer' => [
+                'title' => 'A diagnózis társainak',
+                'when' => 'A társak kapják, amikor a vezető elindítja a diagnózist, és aki később kerül be.',
+                'fixed' => 'A szöveg alatt a „:action” gomb, és ha még nincs fiókja: „:validity”',
+            ],
+            'external_client' => [
+                'title' => 'Az Ügyfélmérés meghívója',
+                'when' => 'Az ügyfelek felhasználói kapják, amikor elindul egy diagnózis, amelyhez az ügyfél tartozik.',
+                'fixed' => 'A szöveg alatt a „:action” gomb, és hogy meddig él a link.',
+            ],
+        ],
+        'unknown_placeholder' => 'Ismeretlen helyettesítő: :placeholders. Ebben a levélben ezek használhatók: :allowed.',
+        'restore' => 'Alapértelmezett visszaállítása',
+        'confirm_restore' => 'Visszaállítod a levél alapértelmezett tárgyát és szövegét? A saját szöveg elvész.',
+        'restored' => 'Visszaállítva az alapértelmezett szöveg.',
     ],
 
     'teams' => [

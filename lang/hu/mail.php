@@ -52,16 +52,19 @@ return [
         'validity' => 'A link 24 óráig él. Ha addig nem erősíted meg, a tükröd törlődik.',
     ],
 
+    // The subject and body of the invitations (client_invitation, organization_added,
+    // diagnosis_leader, diagnosis_peer, external_client) take {placeholder} tokens:
+    // an organization may rewrite them (36 · 36.1, App\Enums\InvitationMail).
     'client_invitation' => [
         'subject' => 'Meghívó a mégis-be',
-        'body' => ':inviter meghívott a mégis-be, a(z) :organization felhasználójaként.',
+        'body' => '{küldő} meghívott a mégis-be, a(z) {szervezet} felhasználójaként.',
         'action' => 'Regisztráció',
         'validity' => 'A link 14 napig él.',
     ],
 
     'organization_added' => [
-        'subject' => 'Hozzáadtunk a(z) :organization szervezethez',
-        'body' => 'Hozzáadtunk a(z) :organization szervezethez a mégis-ben.',
+        'subject' => 'Hozzáadtunk a(z) {szervezet} szervezethez',
+        'body' => 'Hozzáadtunk a(z) {szervezet} szervezethez a mégis-ben.',
         'action' => 'Belépés',
     ],
 
@@ -99,9 +102,9 @@ return [
     ],
 
     'diagnosis_leader' => [
-        'subject' => 'Elindult a(z) :subject diagnózisa',
-        'body_new' => ':admin elindította a(z) :subject diagnózisát a mégis-ben, és téged kért meg, hogy vezesd.',
-        'body_existing' => 'Elindult a(z) :subject diagnózisa a mégis-ben.',
+        'subject' => 'Elindult a(z) {alany} diagnózisa',
+        'body_new' => '{küldő} elindította a(z) {alany} diagnózisát a mégis-ben, és téged kért meg, hogy vezesd.',
+        'body_existing' => 'Elindult a(z) {alany} diagnózisa a mégis-ben.',
         'timing' => 'Kb. :minutes perc, :date-ig.',
         'timing_open' => 'Kb. :minutes perc. A kezdés napja egyeztetés alatt.',
         'action' => 'Kezdjük',
@@ -109,15 +112,15 @@ return [
 
     // A client user's personal link to the Ügyfélmérés (35 · 35.5).
     'external_client' => [
-        'subject' => 'Hogyan látod a(z) :organization működését?',
-        'body' => 'A(z) :organization kíváncsi, hogyan éled meg a közös munkát. Néhány kérdés vár rád: elmondhatod, leírhatod, vagy fájlt is feltölthetsz. A válaszaidat :date napig küldheted el.',
+        'subject' => 'Hogyan látod a(z) {szervezet} működését?',
+        'body' => 'A(z) {szervezet} kíváncsi, hogyan éled meg a közös munkát. Néhány kérdés vár rád: elmondhatod, leírhatod, vagy fájlt is feltölthetsz. A válaszaidat {dátum} napig küldheted el.',
         'action' => 'Válaszolok',
         'validity' => 'A link 14 napig érvényes, jelszó nem kell hozzá. Később a belépőoldalon az e-mail címeddel kérhetsz belépőkódot.',
     ],
 
     'diagnosis_peer' => [
-        'subject' => 'Hogyan látod te a(z) :subject működését?',
-        'body' => ':leader kíváncsi, hogyan látod te a(z) :subject működését. Kb. :minutes perc.',
+        'subject' => 'Hogyan látod te a(z) {alany} működését?',
+        'body' => '{vezető} kíváncsi, hogyan látod te a(z) {alany} működését. Kb. {perc} perc.',
         'action' => 'Kezdem',
     ],
 

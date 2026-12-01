@@ -1,5 +1,5 @@
 <x-mail::message>
-{{ __('mail.client_invitation.body', ['inviter' => $inviter->name, 'organization' => $organization->name]) }}
+{{ $intro }}
 
 <x-mail::button :url="$url">
 {{ __('mail.client_invitation.action') }}

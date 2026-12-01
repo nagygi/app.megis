@@ -2,9 +2,11 @@
 
 namespace App\Mail;
 
+use App\Enums\InvitationMail;
 use App\Http\Controllers\Client\CustomerLoginController;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Organizations\InvitationTexts;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -29,7 +31,7 @@ class OrganizationAddedMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: __('mail.organization_added.subject', ['organization' => $this->organization->name]));
+        return new Envelope(subject: $this->invitationText('subject'));
     }
 
     public function content(): Content
@@ -37,7 +39,20 @@ class OrganizationAddedMail extends Mailable implements ShouldQueue
         return new Content(
             markdown: 'mail.organization-added',
             // B1 then says who invited them and where (14 · 14.2).
-            with: ['url' => $this->inviter !== null ? CustomerLoginController::invitedUrl($this->organization, $this->inviter) : route('client.login')],
+            with: [
+                'intro' => $this->invitationText('body'),
+                'url' => $this->inviter !== null ? CustomerLoginController::invitedUrl($this->organization, $this->inviter) : route('client.login'),
+            ],
         );
+    }
+
+    /**
+     * The organization's own text, or the default (36 · 36.1).
+     */
+    private function invitationText(string $field): string
+    {
+        return app(InvitationTexts::class)->render($this->organization, InvitationMail::OrganizationAdded, $field, [
+            'szervezet' => $this->organization->name,
+        ]);
     }
 }

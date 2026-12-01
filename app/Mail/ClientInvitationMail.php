@@ -2,8 +2,10 @@
 
 namespace App\Mail;
 
+use App\Enums\InvitationMail;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Organizations\InvitationTexts;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -29,14 +31,28 @@ class ClientInvitationMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: __('mail.client_invitation.subject'));
+        return new Envelope(subject: $this->invitationText('subject'));
     }
 
     public function content(): Content
     {
         return new Content(
             markdown: 'mail.client-invitation',
-            with: ['url' => route('client.invitation.show', $this->token)],
+            with: [
+                'intro' => $this->invitationText('body'),
+                'url' => route('client.invitation.show', $this->token),
+            ],
         );
+    }
+
+    /**
+     * The organization's own text, or the default (36 · 36.1).
+     */
+    private function invitationText(string $field): string
+    {
+        return app(InvitationTexts::class)->render($this->organization, InvitationMail::ClientInvitation, $field, [
+            'küldő' => $this->inviter->name,
+            'szervezet' => $this->organization->name,
+        ]);
     }
 }

@@ -2,8 +2,10 @@
 
 namespace App\Mail;
 
+use App\Enums\InvitationMail;
 use App\Models\MainDiagnosis;
 use App\Models\User;
+use App\Services\Organizations\InvitationTexts;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -29,7 +31,7 @@ class DiagnosisPeerInvitationMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: __('mail.diagnosis_peer.subject', ['subject' => $this->main->subjectName()]));
+        return new Envelope(subject: $this->invitationText('subject'));
     }
 
     public function content(): Content
@@ -39,16 +41,27 @@ class DiagnosisPeerInvitationMail extends Mailable implements ShouldQueue
         return new Content(
             markdown: 'mail.diagnosis-peer-invitation',
             with: [
-                'intro' => __('mail.diagnosis_peer.body', [
-                    'leader' => $this->main->leader->name,
-                    'subject' => $this->main->subjectName(),
-                    'minutes' => $this->main->peerMinutes(),
-                ]),
+                'intro' => $this->invitationText('body'),
                 'url' => $this->token === null
                     ? route('client.diagnosis.show', [$diagnosis->organization, $diagnosis])
                     : route('client.invitation.show', $this->token),
                 'isNew' => $this->token !== null,
             ],
         );
+    }
+
+    /**
+     * The organization's own text, or the default (36 · 36.1).
+     */
+    private function invitationText(string $field): string
+    {
+        $organization = $this->main->diagnosis->organization;
+
+        return app(InvitationTexts::class)->render($organization, InvitationMail::DiagnosisPeer, $field, [
+            'vezető' => $this->main->leader->name,
+            'alany' => $this->main->subjectName(),
+            'perc' => $this->main->peerMinutes(),
+            'szervezet' => $organization->name,
+        ]);
     }
 }

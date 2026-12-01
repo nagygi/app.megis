@@ -2,6 +2,26 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
+## 1.121 · – · 2026-12-01
+
+Meghívó levelek: a tárgy és a szöveg szervezetenként átírható, az új Meghívók fülön.
+
+- **Eddig:** minden szervezet ugyanazt a meghívó szöveget kapta.
+- **Most:**
+  - A szervezet utolsó füle a **Meghívók**. Itt öt levél tárgya és szövege írható át:
+    - a regisztrációs meghívó;
+    - a hozzáadás a szervezethez;
+    - a diagnózis vezetőjének szóló levél, külön szöveggel aszerint, hogy van-e már fiókja;
+    - a társaknak szóló levél;
+    - az Ügyfélmérés meghívója, csak bekapcsolt Ügyfélmérésnél.
+  - A mezőkben az alapértelmezett szöveg áll. A saját szövegű levél mellett „Saját szöveg” jelzés látszik, és vissza lehet állítani az alapértelmezettre.
+  - **Helyettesítők:** a `{küldő}`, `{szervezet}`, `{alany}`, `{vezető}`, `{perc}` és `{dátum}` helyére a valódi adat kerül. Levelenként csak a kitölthetők használhatók, ismeretlen helyettesítővel a mentés hibát ad.
+  - Az üres mező az alapértelmezettet jelenti. Csak az eltérés tárolódik, így az alapértelmezett szöveg későbbi javítása minden olyan szervezethez eljut, amelyik nem írta át.
+  - A gomb, a link érvényessége és a vezetőnél a kitöltés ideje nem írható át.
+  - **A szöveg formája:** az üres sor új bekezdés, a sortörés sortörés marad. HTML és link egyszerű szövegként megy ki.
+- **Migráció:** `organizations.invitation_texts` (új, json, üres is lehet).
+- Jegyszövegek: 36 (új), 02 · E-mailek.
+
 ## 1.120 · c4be290 · 2026-12-01
 
 Képességek: az admin látja, honnan jönnek az idézetek; a fődiagnózison kívüli Értéktükröt nem mérjük képességre (Trello: „Képességek bekérése BUG”).

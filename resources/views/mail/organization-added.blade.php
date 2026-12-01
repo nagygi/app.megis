@@ -1,5 +1,5 @@
 <x-mail::message>
-{{ __('mail.organization_added.body', ['organization' => $organization->name]) }}
+{{ $intro }}
 
 <x-mail::button :url="$url">
 {{ __('mail.organization_added.action') }}
