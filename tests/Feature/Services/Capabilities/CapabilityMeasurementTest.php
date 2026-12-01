@@ -128,7 +128,8 @@ function fakeCapabilityAi(array &$inputs = []): void
 }
 
 beforeEach(function () {
-    config(['megis.capabilities.measurement.enabled' => true]);
+    // The fixtures are signed-in mirrors outside a main diagnosis: measured here on purpose.
+    config(['megis.capabilities.measurement.enabled' => true, 'megis.capabilities.measurement.plain_mirrors' => true]);
 });
 
 it('measures the materials of a diagnosis, not the public mirror or an occasion outside a diagnosis (NM-12)', function () {
@@ -137,6 +138,13 @@ it('measures the materials of a diagnosis, not the public mirror or an occasion 
     $material = fn (array $attributes) => Material::factory()->create(['organization_id' => $organization->id, ...$attributes]);
     $main = MainDiagnosis::factory()->create();
 
+    // By default a mirror outside a main diagnosis is not measured: nobody told situations for it (Trello #89).
+    config(['megis.capabilities.measurement.plain_mirrors' => false]);
+    expect($policy->appliesTo($material(['context' => MaterialContext::Mirror])))->toBeFalse()
+        ->and($policy->appliesTo($material(['context' => MaterialContext::Mirror, 'parent_diagnosis_id' => $main->diagnosis_id])))->toBeTrue()
+        ->and($policy->appliesTo($material(['context' => MaterialContext::AdminUpload])))->toBeTrue();
+
+    config(['megis.capabilities.measurement.plain_mirrors' => true]);
     expect($policy->appliesTo($material(['context' => MaterialContext::Mirror])))->toBeTrue()
         ->and($policy->appliesTo($material(['context' => MaterialContext::AdminUpload])))->toBeTrue()
         ->and($policy->appliesTo($material(['context' => MaterialContext::Occasion, 'parent_diagnosis_id' => $main->diagnosis_id])))->toBeTrue()
@@ -206,6 +214,8 @@ it('finds traces and findings, drops the interviewer and a quote not in the mate
         ->and($diagnosis->preconditionAssessments()->whereHas('precondition', fn ($query) => $query->where('code', 'E1'))->sole()->value)->toBe(PreconditionValue::Absent)
         ->and($diagnosis->preconditionAssessments()->count())->toBe(9)
         ->and(InboxItem::query()->open()->where('type', InboxItemType::CapabilityReview)->sole()->diagnosis_id)->toBe($diagnosis->id)
+        // Whose the mirror is, so the quotes are not taken for someone else's (Trello #89).
+        ->and(InboxItem::query()->open()->where('type', InboxItemType::CapabilityReview)->sole()->summary)->toContain($material->loadMissing('user')->user->name)
         ->and(InboxItem::query()->open()->where('type', InboxItemType::CapabilityCandidate)->count())->toBe(1);
 });
 
@@ -294,6 +304,10 @@ it('lets the admin decide on the capability page, "magas" only by hand (NM-12)',
     Livewire::test(Capabilities::class, ['diagnosis' => $diagnosis])
         ->assertSee('RC-46')
         ->assertSee('A heti alkalom fél éve fut')
+        // The source of the quotes: whose material, with a link to its full text (Trello #89).
+        ->assertSee('Kitöltő: '.$material->loadMissing('user')->user->name)
+        ->assertSee(route('admin.materials.show', $material))
+        ->assertSee('Forrás:')
         ->assertSee('egyenként hagyd jóvá (NY-26)')
         ->assertSee('Kevés még az adat')
         ->call('rejectFinding', CapabilityFinding::query()->where('pattern_id', $absence->id)->value('id'))

@@ -2,6 +2,28 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
+## 1.120 · – · 2026-12-01
+
+Képességek: az admin látja, honnan jönnek az idézetek; a fődiagnózison kívüli Értéktükröt nem mérjük képességre (Trello: „Képességek bekérése BUG”).
+
+- **A bejelentés:** a ResprayTeszt2-nél „Képességek átnézése” sor jött, és a Zöld Lélekkel Teszt egyik sztorijának idézetei látszottak benne.
+  - Adat nem keveredett. A sor egy ResprayTeszt2-beli Értéktükörről szólt, amelybe ugyanazt a tesztszöveget illesztették be.
+  - A forrás nem látszott, ezért tűnt átszivárgásnak.
+- **Forrás a Képességek fülön:**
+  - **Eddig:** az *Anyagok* kártyán csak az anyag fajtája („Értéktükör”) és a mérés állapota állt. A találatoknál nem látszott, melyik anyagból jöttek.
+  - **Most:**
+    - az anyag sora: fajta · kitöltő · dátum, linkkel az anyag oldalára, ahol a teljes szöveg olvasható;
+    - minden találat alatt „Forrás:” ugyanígy;
+    - egyszemélyes diagnózisnál a cím alatt „Kitöltő: {név}”.
+- **Beérkező:** egyszemélyes diagnózisnál a „Képesség-javaslatok várnak átnézésre” sor végén zárójelben a kitöltő neve. A már nyitott sorok szövege nem változik.
+- **Értéktükör fődiagnózison kívül:**
+  - **Eddig:** a bejelentkezett, fődiagnózison kívüli Értéktükör is képességmérésre ment, és „Képességek átnézése” sort nyitott.
+  - **Most:** alapból nem mérődik. A fődiagnózison belüli tükör és az admin-feltöltés mérése nem változik.
+  - Visszakapcsolás: `CAPABILITY_MEASUREMENT_PLAIN_MIRROR=true`. Ez új, opcionális env-kulcs, alapértéke `false`.
+  - A `CAPABILITY_MEASUREMENT_PLAIN` mostantól csak az admin-feltöltésre vonatkozik.
+- **Meglévő adat:** a korábbi önálló tükrök mérései és találatai megmaradnak. A még nyitott sorokat kézzel lehet lezárni.
+- Jegyszöveg: NM-12.
+
 ## 1.119 · 92ac389 · 2026-11-27
 
 Meghívott ügyféloldal, a második demó észrevételei (5. rész): „A te utad” a menüben, érthetőbb folyamatvég, „Indul a diagnózis”, az Értéktükör záró oldala.

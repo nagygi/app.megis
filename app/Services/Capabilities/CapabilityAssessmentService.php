@@ -335,9 +335,14 @@ class CapabilityAssessmentService
             return;
         }
 
+        // A one-person diagnosis says whose it is (Trello #89).
+        $person = $diagnosis->user_id === null ? null : $diagnosis->loadMissing('user')->user?->name;
+
         $this->inbox->open(
             InboxItemType::CapabilityReview,
-            __('capabilities.inbox.review', ['diagnosis' => $diagnosis->name]),
+            $person === null
+                ? __('capabilities.inbox.review', ['diagnosis' => $diagnosis->name])
+                : __('capabilities.inbox.review_person', ['diagnosis' => $diagnosis->name, 'person' => $person]),
             diagnosis: $diagnosis,
             subject: $diagnosis,
             dedupeKey: $key,

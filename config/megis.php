@@ -15,7 +15,7 @@ return [
     |
     */
 
-    'version' => '1.119',
+    'version' => '1.120',
 
     // Set by the deploy script, shown on Rendszer → Health (docs/uzemeltetes.md · 3).
     'deployed_at' => env('MEGIS_DEPLOYED_AT'),
@@ -99,8 +99,10 @@ return [
     'capabilities' => [
         'measurement' => [
             'enabled' => (bool) env('CAPABILITY_MEASUREMENT', true),
-            // Diagnoses outside a main diagnosis: a signed-in mirror, an admin upload.
+            // Diagnoses outside a main diagnosis: an admin upload.
             'plain_diagnoses' => (bool) env('CAPABILITY_MEASUREMENT_PLAIN', true),
+            // A signed-in mirror outside a main diagnosis: off, nobody told situations for it.
+            'plain_mirrors' => (bool) env('CAPABILITY_MEASUREMENT_PLAIN_MIRROR', false),
             // Step B asks about at most this many capabilities per material.
             'max_capabilities_per_material' => 20,
             // Traces sent to one step B call.

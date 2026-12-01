@@ -8,9 +8,10 @@ use App\Models\Material;
 
 /**
  * Which materials the capability measurement reads (NM-12): every material
- * of a diagnosis (Teljes, Snapshot, an admin upload, a signed-in mirror),
- * by the switches of config/megis.php and config/diagnosis.php. Not the
- * public mirror, a dictation or an occasion outside a diagnosis.
+ * of a main diagnosis (Teljes, Snapshot) and an admin upload, by the switches
+ * of config/megis.php and config/diagnosis.php. Not the public mirror, a
+ * dictation, an occasion outside a diagnosis, and by default not a signed-in
+ * mirror outside a main diagnosis either: nobody told situations for it.
  */
 class CapabilityMeasurementPolicy
 {
@@ -31,7 +32,10 @@ class CapabilityMeasurementPolicy
             return $main === null || (bool) config('diagnosis.products.'.$main->product_key.'.capability_measurement', true);
         }
 
-        return in_array($material->context, [MaterialContext::Mirror, MaterialContext::AdminUpload], true)
-            && (bool) config('megis.capabilities.measurement.plain_diagnoses');
+        return match ($material->context) {
+            MaterialContext::Mirror => (bool) config('megis.capabilities.measurement.plain_mirrors'),
+            MaterialContext::AdminUpload => (bool) config('megis.capabilities.measurement.plain_diagnoses'),
+            default => false,
+        };
     }
 }

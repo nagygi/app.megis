@@ -62,6 +62,7 @@ return [
 
     'inbox' => [
         'review' => 'Képesség-javaslatok várnak átnézésre: :diagnosis.',
+        'review_person' => 'Képesség-javaslatok várnak átnézésre: :diagnosis (:person).',
         'candidates' => ':count nyomra nem illik minta vagy képesség (:name). A mégis veheti fel a tárba.',
         'pattern_review' => ':code · :name: :false javaslatból :total elvetve (téves riasztás). Érdemes felülvizsgálni a mintát.',
     ],
@@ -72,6 +73,8 @@ return [
         'materials' => 'Anyagok',
         'not_measured' => 'nem mért',
         'no_materials' => 'Ehhez a diagnózishoz még nincs feldolgozott anyag.',
+        'person' => 'Kitöltő: :name',
+        'source' => 'Forrás:',
         'rerun' => 'Újrafuttatás',
         'confirm_rerun' => 'Újrafuttatod a képességmérést ezen az anyagon? Ez újabb AI-hívásokkal jár. Amiről már döntöttél, megmarad.',
         'proposed_notice' => ':count találat vár döntésre.',

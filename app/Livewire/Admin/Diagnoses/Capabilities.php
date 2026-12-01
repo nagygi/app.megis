@@ -164,7 +164,9 @@ class Capabilities extends Component
 
     public function render(CapabilityAssessmentService $assessments): View
     {
-        $materials = $assessments->materialsFor($this->diagnosis);
+        // Whose each material is: the quotes are only placed with their source (Trello #89).
+        $materials = $assessments->materialsFor($this->diagnosis)->loadMissing('user');
+        $this->diagnosis->loadMissing('user');
         $findings = CapabilityFinding::query()
             ->whereIn('material_id', $materials->pluck('id'))
             ->with(['pattern', 'traces', 'reviewer'])
@@ -189,6 +191,7 @@ class Capabilities extends Component
         return view('livewire.admin.diagnoses.capabilities', [
             'main' => $this->diagnosis->main,
             'materials' => $materials,
+            'materialsById' => $materials->keyBy('id'),
             'groups' => $assessmentRows->groupBy(fn (CapabilityAssessment $assessment) => $assessment->subject_level->value),
             'findings' => $findings,
             'preconditionRows' => $preconditions,

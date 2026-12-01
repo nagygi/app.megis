@@ -2,6 +2,12 @@
     $levelLabel = fn (string $level) => \App\Enums\CapabilityLevel::from($level)->label();
     $confidenceLabel = fn ($confidence) => $confidence === null ? __('admin.common.none') : $confidence->label();
     $basisLine = fn (array $rule) => $rule['rule'].' · '.__('capabilities.basis.'.$rule['key'], $rule['params'] ?? []);
+    // A material by its name, whose it is and when it came: the quotes are placed with their source.
+    $materialLabel = fn (\App\Models\Material $material) => collect([
+        $material->original_name ?? $material->context->label(),
+        $material->user?->name,
+        $material->created_at?->format('Y.m.d.'),
+    ])->filter()->implode(' · ');
 @endphp
 
 {{-- Képességek of a diagnosis (NM-12): a tab of a main diagnosis, a detail page of any other. --}}
@@ -14,7 +20,11 @@
         <x-ui.flash />
 
         @unless ($main)
-            <x-admin.page-header :title="__('capabilities.review.title').' · '.$diagnosis->name" :spaced="false" />
+            <x-admin.page-header
+                :title="__('capabilities.review.title').' · '.$diagnosis->name"
+                :description="$diagnosis->user ? __('capabilities.review.person', ['name' => $diagnosis->user->name]) : null"
+                :spaced="false"
+            />
         @endunless
 
         <p class="max-w-3xl text-grey-700">{{ __('capabilities.review.lead') }}</p>
@@ -25,7 +35,7 @@
             @forelse ($materials as $material)
                 <div wire:key="material-{{ $material->id }}" class="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                        {{ $material->original_name ?? $material->context->label() }}
+                        <a href="{{ route('admin.materials.show', $material) }}" class="text-charcoal underline">{{ $materialLabel($material) }}</a>
                         <x-ui.badge tone="muted">{{ $material->capability_status?->label() ?? __('capabilities.review.not_measured') }}</x-ui.badge>
                     </span>
                     <x-ui.button
@@ -170,6 +180,12 @@
                                             </div>
                                             @if ($finding->reasoning)
                                                 <p class="text-sm text-grey-700">{{ $finding->reasoning }}</p>
+                                            @endif
+                                            @if ($source = $materialsById->get($finding->material_id))
+                                                <p class="text-sm text-grey-700">
+                                                    {{ __('capabilities.review.source') }}
+                                                    <a href="{{ route('admin.materials.show', $source) }}" class="underline">{{ $materialLabel($source) }}</a>
+                                                </p>
                                             @endif
                                         </div>
                                         @if ($finding->status === \App\Enums\FindingStatus::Proposed)
