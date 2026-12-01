@@ -85,10 +85,22 @@ Négy doboz, ugyanazzal a mintával: jel és cím, alatta szürkén a kérdés, 
 - **Fülenként ment.** Mindkét fül ugyanazt az értékszettet menti, a másik fül részét változatlanul hagyja. Az értékek a márkád alapja nélkül is menthetők.
 - **Verziók:** a két fülnek közös a verziósora, ezért mindkettőn ugyanaz a lista látszik: ki és mikor mentette. A régi verzió csak olvasható nézetben nyílik meg, és mindig az adott fül részét mutatja.
 
+### 8.6 Több vezető: közös jóváhagyás
+
+Egy csapatdiagnózisnak több vezetője is lehet (17 · 17.2). Ha közülük legalább kettő „szervezet vezetője” címkés, a szervezet értékeiben és a márkád alapjában meg kell egyezniük.
+
+- **Ki:** a címkés vezetők szerkesztenek és hagynak jóvá. A többi vezető olvassa, mint eddig (17.3). Egy címkés vezetőnél nincs jóváhagyás: marad a „Tovább”, és az admin által előre kitöltött értékek is késznek számítanak.
+- **Hol:** a V3-on és a V4-en „Közös jóváhagyás” doboz sorolja a címkés vezetőket: ki hagyta jóvá, ki még nem. A „Tovább” helyén „Jóváhagyom” áll. A gomb a munkapéldányt verzióként rögzíti (8.4), és a vezető jóváhagyása erre a verzióra mutat.
+- **Mikor kész:** a lépés annál a vezetőnél kész, aki jóváhagyta azt, ami most az értékszettben van. Amíg a többiek nem hagyták jóvá, a lépéslistán „Jóváhagyásra vár: {név}” áll. A diagnózis akkor indítható, ha minden vezető minden lépése kész (23 · 23.4), tehát mindenki jóváhagyta.
+- **Módosítás:** ha bárki módosítja (egy vezető, az admin a 8.5 fülein, vagy egy másik csapat diagnózisa), a korábbi jóváhagyások nem érvényesek, mindenkinek újra jóvá kell hagynia.
+- **Külön a két lépés:** a márkád alapjának módosítása nem érinti az értékek jóváhagyását, és fordítva.
+- **Admin:** a Futás fülön az indulásig „Közös jóváhagyás” kártya mutatja lépésenként, ki hagyta jóvá.
+
 ## Nincs benne
 
 - AI-javaslatok (V2·c mezőjavaslat, V4·b mondatjavaslat): [NM-08](../backlog_nem_MVP/NM-08-ai-javaslatok-ertekeknel.md).
 - A saját értékek (V2): 24.
+- Értesítő e-mail a többi vezetőnek, ha valaki módosítja vagy jóváhagyja a szervezet értékeit.
 - A társ megélése (T4): 25, ugyanezzel a diagnózis-mechanizmussal.
 - A csapat saját értékei.
 - A márkád alapja további öt eleme (talaj, micélium, évgyűrűk, a kör, illat): [NM-14](../backlog_nem_MVP/NM-14-fa-tovabbi-ot-eleme.md).

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Auth\ImpersonationService;
 use App\Services\MainDiagnoses\StepList;
 use App\Services\MainDiagnoses\StepProgress;
+use App\Services\MainDiagnoses\ValueConsensus;
 
 /**
  * The frame of the filling pages (23 · 23.3, 25): who the user is in this
@@ -208,5 +209,28 @@ trait InteractsWithMainDiagnosis
     protected function authorizeInput(): void
     {
         abort_unless($this->acceptsInput(), 403, __('diagnosis.locked'));
+    }
+
+    /**
+     * The approvals of the organization values or the brand base on the
+     * step's page, while several leaders who edit them agree (08 · 8.6).
+     *
+     * @return array{consensus: list<array{name: string, approved: bool, you: bool}>, approvedByYou: bool}
+     */
+    protected function consensusView(DiagnosisStep $step): array
+    {
+        $consensus = app(ValueConsensus::class);
+
+        if (! $this->isLeader() || ! $this->main()->stage->isBeforeRunning() || ! $consensus->isRequired($this->main())) {
+            return ['consensus' => [], 'approvedByYou' => false];
+        }
+
+        $rows = collect($consensus->status($this->main(), $step))->map(fn (array $row) => [
+            'name' => $row['user']->name,
+            'approved' => $row['approved'],
+            'you' => $row['user']->id === $this->user()->id,
+        ]);
+
+        return ['consensus' => $rows->all(), 'approvedByYou' => $rows->contains(fn (array $row) => $row['you'] && $row['approved'])];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin\MainDiagnoses;
 
+use App\Enums\DiagnosisStep;
 use App\Enums\MainDiagnosisStage;
 use App\Enums\MaterialContext;
 use App\Enums\MaterialStatus;
@@ -21,6 +22,7 @@ use App\Services\Diagnoses\ThresholdPolicy;
 use App\Services\ExternalClients\ExternalClientMeasurementService;
 use App\Services\MainDiagnoses\DiagnosisRunService;
 use App\Services\MainDiagnoses\StepProgress;
+use App\Services\MainDiagnoses\ValueConsensus;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -247,6 +249,8 @@ class Run extends Component
                 'situations' => $materials->where('user_id', $leader->id)->where('is_situation', true)->count(),
                 'canRemind' => $run->leaderNeedsReminder($main, $leader) && $run->canRemind($main, $leader),
             ]),
+            // Several leaders agree on the organization values and the brand base (08 · 8.6).
+            'consensus' => $this->consensus($main),
             'peerStates' => $peerStates,
             'peerCounts' => collect(['invited', 'opened', 'answered', 'withdrawn'])->mapWithKeys(fn (string $state) => [
                 $state => match ($state) {
@@ -282,6 +286,26 @@ class Run extends Component
             'admins' => User::query()->admins()->orderBy('last_name')->orderBy('first_name')->get(),
             'isOpen' => ! in_array($main->stage, [MainDiagnosisStage::Published, MainDiagnosisStage::Closed], true),
         ])->layout('layouts::admin')->title($this->diagnosis->name);
+    }
+
+    /**
+     * Who approved the organization values and the brand base, while several
+     * leaders who edit them agree before the start (08 · 8.6).
+     *
+     * @return array<string, list<array{user: User, approved: bool}>>
+     */
+    private function consensus(MainDiagnosis $main): array
+    {
+        $consensus = app(ValueConsensus::class);
+
+        if (! $main->stage->isBeforeRunning() || ! $consensus->isRequired($main)) {
+            return [];
+        }
+
+        return collect(ValueConsensus::STEPS)
+            ->filter(fn (DiagnosisStep $step) => in_array($step, $main->leaderSteps(), true))
+            ->mapWithKeys(fn (DiagnosisStep $step) => [$step->value => $consensus->status($main, $step)])
+            ->all();
     }
 
     private function main(): MainDiagnosis

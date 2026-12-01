@@ -13,6 +13,7 @@ use App\Models\Diagnosis;
 use App\Models\Organization;
 use App\Models\OrganizationValueSet;
 use App\Services\MainDiagnoses\StepProgress;
+use App\Services\MainDiagnoses\ValueConsensus;
 use App\Services\Organizations\OrganizationValueSetService;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -82,6 +83,14 @@ class Brand extends Component
         );
 
         $this->persist($valueSets, recordVersion: true);
+        $consensus = app(ValueConsensus::class);
+
+        // Several leaders: each approves the brand base (08 · 8.6).
+        if ($consensus->isRequired($this->main())) {
+            $consensus->approve($this->main(), $this->user(), DiagnosisStep::Brand);
+            session()->flash('status', __('diagnosis.consensus.approved_flash'));
+        }
+
         $this->redirect($this->nextUrl(DiagnosisStep::Brand), navigate: false);
     }
 
@@ -96,6 +105,7 @@ class Brand extends Component
             'doneCount' => ($names->count() >= OrganizationValueSet::MIN_VALUES ? 1 : 0)
                 + collect(OrganizationValueSet::BRAND_FIELDS)->filter(fn (string $field) => filled($this->{$field}))->count(),
             'givenBy' => $set->latestVersion?->creator?->name ?? $set->updater?->name,
+            ...$this->consensusView(DiagnosisStep::Brand),
             // A private person is asked in the singular ("Mit mond rólad a fa?").
             'texts' => $this->main()->subject === MainDiagnosisSubject::Individual ? 'diagnosis.brand_individual' : 'diagnosis.brand',
         ])->layout('layouts::client', $this->stepLayout(DiagnosisStep::Brand, __(($this->main()->subject === MainDiagnosisSubject::Individual ? 'diagnosis.brand_individual' : 'diagnosis.brand').'.question')))->title(DiagnosisStep::Brand->label());

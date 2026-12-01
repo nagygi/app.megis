@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DiagnosisStep;
 use App\Models\Concerns\Blameable;
 use App\Models\Concerns\HasVersions;
 use Database\Factories\OrganizationValueSetFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 
 /**
  * The organization's values with the brand base (08). Where it is used —
@@ -44,6 +46,23 @@ class OrganizationValueSet extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrganizationValueSetItem::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * What a leader approves of the value set (08 · 8.6): the values, or the
+     * three brand texts. Normalized, so a stored version compares with the
+     * working copy (jsonb reorders keys).
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return array<array-key, mixed>
+     */
+    public static function approvedPart(array $snapshot, DiagnosisStep $step): array
+    {
+        $part = $step === DiagnosisStep::Brand
+            ? array_map(fn (mixed $text): ?string => filled($text) ? (string) $text : null, [...array_fill_keys(self::BRAND_FIELDS, null), ...Arr::only($snapshot, self::BRAND_FIELDS)])
+            : ['values' => $snapshot['values'] ?? []];
+
+        return static::normalizeSnapshot($part);
     }
 
     public function versionSnapshot(): array

@@ -162,6 +162,19 @@ return [
         'situations_missing' => ':count megélés hiányzik',
     ],
 
+    // Several leaders agree on the organization values and the brand base (08 · 8.6).
+    'consensus' => [
+        'title' => 'Közös jóváhagyás',
+        'values_help' => 'A szervezet értékeit a „szervezet vezetője” címkés vezetők közösen hagyják jóvá. Bármelyikőtök szerkesztheti; ha valaki módosít, mindenkinek újra jóvá kell hagynia.',
+        'brand_help' => 'A márkád alapját a „szervezet vezetője” címkés vezetők közösen hagyják jóvá. Bármelyikőtök szerkesztheti; ha valaki módosít, mindenkinek újra jóvá kell hagynia.',
+        'approved' => 'jóváhagyta',
+        'pending' => 'még nem hagyta jóvá',
+        'you' => ':name (te)',
+        'approve' => 'Jóváhagyom',
+        'approved_flash' => 'Jóváhagytad. Ha a többiek is jóváhagyják, a lépés mindenkinél kész.',
+        'awaiting' => 'Jóváhagyásra vár: :names',
+    ],
+
     'visibility' => [
         // The peer's own page from the Profile (31 · 31.5).
         'lead' => 'Egy lap, a diagnózis végéig érvényes.',

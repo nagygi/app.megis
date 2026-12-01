@@ -10,6 +10,10 @@
         <x-ui.notice tone="warning">{{ __('diagnosis.organization_values.version_warning') }}</x-ui.notice>
     @endif
 
+    @if ($consensus !== [])
+        <x-diagnosis.consensus :rows="$consensus" :help="__('diagnosis.consensus.values_help')" />
+    @endif
+
     <x-form.error name="items" id="items" />
 
     <ul class="flex flex-col gap-3">
@@ -99,5 +103,5 @@
     <x-diagnosis.next
         wire:click="next"
         :disabled-reason="$canEdit && count($items) < \App\Models\OrganizationValueSet::MIN_VALUES ? __('diagnosis.organization_values.too_few', ['min' => \App\Models\OrganizationValueSet::MIN_VALUES]) : null"
-    >{{ $this->nextLabel(\App\Enums\DiagnosisStep::OrganizationValues) }}</x-diagnosis.next>
+    >{{ $canEdit && $consensus !== [] && ! $approvedByYou ? __('diagnosis.consensus.approve') : $this->nextLabel(\App\Enums\DiagnosisStep::OrganizationValues) }}</x-diagnosis.next>
 </div>

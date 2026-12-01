@@ -38,7 +38,7 @@ Egy lap, a prototípus A1-e szerint:
   - csapatnál **több egyenrangú vezető** is lehet (például két társalapító). A „Vezetők” listába a szervezet felhasználói közül kereséssel, vagy új felhasználóként (név, e-mail, a 02 meghívási szabályaival) lehet felvenni. Mindegyikük „csapat vezető” címkét kap a csapatnál (02 · 2.6);
   - csapatnál alapból a kiválasztott csapat „csapat vezető” címkéjű, nem inaktív tagjai; ha ilyen nincs, a szervezet „szervezet vezetője” címkéjű felhasználója. Akinek nincs „szervezet vezetője” címkéje, annál kis figyelmeztetés jelzi a nevével, hogy a szervezet értékeit és a márkád alapját csak olvassa (17.3);
   - minden vezető megkapja a vezetői meghívót, a saját lépéseit tölti ki (a saját értékeit külön-külön), és mindegyikük látja a kezdőlapot és a riportot (26, 27). A diagnózist bármelyikük elindíthatja, ha minden vezető végzett (23 · 23.4);
-  - a szervezet értékeiben és a márkád alapjában a „szervezet vezetője” címkés vezetők közösen döntenek (08);
+  - a szervezet értékeiben és a márkád alapjában a „szervezet vezetője” címkés vezetők közösen döntenek: mindegyikük jóváhagyja (08 · 8.6);
   - magánszemélynél a szervezet egyetlen felhasználója, nem választható;
   - egy embernél maga a diagnosztizált felhasználó, egyetlen vezető.
 - **Társak** (csak Teljes, csak csapat):
@@ -152,4 +152,3 @@ Szabályok:
 - Csatornák (V7) és Snapshot · Külső: egyeztetés alatt.
 - Képesség, Bridge to Purpose, átbeszélés (A6): [NM-15](../backlog_nem_MVP/NM-15-kepesseg-es-bridge.md).
 - A Coach és a Coach-kapcsoló az A1-ben: [NM-18](../backlog_nem_MVP/NM-18-coach.md).
-- Értesítő e-mail a többi vezetőnek, ha valaki módosítja a szervezet értékeit: a felületen látszik („Jóváhagyásra vár”).

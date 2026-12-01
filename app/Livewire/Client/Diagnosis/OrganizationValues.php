@@ -14,6 +14,7 @@ use App\Models\OrganizationValueSetItem;
 use App\Models\PersonalValueSet;
 use App\Models\Value;
 use App\Services\MainDiagnoses\StepProgress;
+use App\Services\MainDiagnoses\ValueConsensus;
 use App\Services\Organizations\OrganizationValueSetService;
 use App\Services\Values\ValueService;
 use Illuminate\Support\Collection;
@@ -28,7 +29,8 @@ use Livewire\WithFileUploads;
  * V3 · A szervezet értékei (08 · 8.1): 3–5 values in the organization's own
  * words. Only a "szervezet vezetője" edits; any other leader reads them and
  * moves on (17 · 17.3, 23 · 23.3). Fields save when left; "Tovább" records
- * the value set version (08 · 8.4).
+ * the value set version (08 · 8.4). With several such leaders it is
+ * "Jóváhagyom": each of them approves what is there (08 · 8.6).
  */
 class OrganizationValues extends Component
 {
@@ -166,6 +168,13 @@ class OrganizationValues extends Component
         ], $this->attributeNames());
 
         $this->persist($valueSets, recordVersion: true);
+        $consensus = app(ValueConsensus::class);
+
+        if ($consensus->isRequired($this->main())) {
+            $consensus->approve($this->main(), $this->user(), DiagnosisStep::OrganizationValues);
+            session()->flash('status', __('diagnosis.consensus.approved_flash'));
+        }
+
         $this->redirect($this->nextUrl(DiagnosisStep::OrganizationValues), navigate: false);
     }
 
@@ -181,6 +190,7 @@ class OrganizationValues extends Component
             'isFull' => count($this->items) >= OrganizationValueSet::MAX_VALUES,
             'hasVersion' => $set->latestVersion !== null,
             'givenBy' => $set->latestVersion?->creator?->name ?? $set->updater?->name,
+            ...$this->consensusView(DiagnosisStep::OrganizationValues),
         ])->layout('layouts::client', $this->stepLayout(DiagnosisStep::OrganizationValues, __('diagnosis.organization_values.question')))->title(DiagnosisStep::OrganizationValues->label());
     }
 

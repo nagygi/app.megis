@@ -153,6 +153,19 @@
                 </x-ui.card>
             @endforeach
 
+            {{-- Several leaders agree on the organization values and the brand base before the start (08 · 8.6). --}}
+            @if ($consensus !== [])
+                <x-ui.card as="section" bordered class="flex flex-col gap-2" aria-labelledby="consensus-title">
+                    <h2 id="consensus-title" class="text-lg font-semibold">{{ __('diagnosis.consensus.title') }}</h2>
+                    @foreach ($consensus as $stepKey => $rows)
+                        <p class="text-sm">
+                            <span class="font-semibold">{{ \App\Enums\DiagnosisStep::from($stepKey)->label() }}:</span>
+                            {{ collect($rows)->map(fn (array $row) => $row['user']->name.' · '.__($row['approved'] ? 'diagnosis.consensus.approved' : 'diagnosis.consensus.pending'))->implode(', ') }}
+                        </p>
+                    @endforeach
+                </x-ui.card>
+            @endif
+
             {{-- Társak (Teljes, csapat) --}}
             @if ($main->hasPeers())
                 <x-ui.card as="section" bordered class="flex flex-col gap-3" aria-labelledby="peers-title">

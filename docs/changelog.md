@@ -2,6 +2,21 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
+## 1.125 · – · 2026-12-01
+
+Több vezetőnél a szervezet értékeit és a márkád alapját a „szervezet vezetője” címkés vezetők közösen hagyják jóvá (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése; 08 · 8.6).
+
+- **Eddig:** a szervezet értékeit bármelyik címkés vezető átírhatta, és az utolsó mentés számított.
+- **Most:** ha egy csapatdiagnózis vezetői közül legalább kettő „szervezet vezetője” címkés:
+  - a V3-on és a V4-en „Közös jóváhagyás” doboz mutatja, ki hagyta jóvá és ki még nem. A „Tovább” helyén „Jóváhagyom” áll, ami a munkapéldányt verzióként rögzíti, és a vezető jóváhagyását erre a verzióra köti;
+  - a lépés annál a vezetőnél kész, aki jóváhagyta azt, ami most az értékszettben van. Amíg a többiek nem hagyták jóvá, a lépéslistán „Jóváhagyásra vár: {név}” áll. A diagnózis csak akkor indul, ha mindenki jóváhagyta;
+  - ha bárki módosít (egy vezető, az admin a szervezet fülein, vagy egy másik csapat diagnózisa), mindenkinek újra jóvá kell hagynia. A márkád alapja és az értékek jóváhagyása külön van;
+  - az admin Futás fülén az indulásig „Közös jóváhagyás” kártya mutatja lépésenként, ki hagyta jóvá.
+- Egy címkés vezetőnél nem változik semmi: marad a „Tovább”, és az admin által előre kitöltött értékek is késznek számítanak. A nem címkés vezető továbbra is csak olvassa őket.
+- Értesítő e-mail a jóváhagyásról nincs.
+- **Migráció:** `2026_12_01_111350_create_main_diagnosis_value_approvals_table` (új tábla, a meglévő adat nem változik).
+- Jegyszöveg(ek): 08 · 8.6, 17 · 17.2.
+
 ## 1.124 · 7c648fd · 2026-12-01
 
 Egy csapatdiagnózisnak több egyenrangú vezetője lehet, például két társalapítónak (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése).

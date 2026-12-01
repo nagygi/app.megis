@@ -25,14 +25,22 @@ class StepProgress
     {
         $marks = $this->marks($main, $user);
 
-        return new StepList(array_map(function (DiagnosisStep $step) use ($main, $user, $marks): StepState {
+        $consensus = app(ValueConsensus::class);
+        $agreeing = $consensus->isRequired($main) && $main->stage->isBeforeRunning();
+
+        return new StepList(array_map(function (DiagnosisStep $step) use ($main, $user, $marks, $consensus, $agreeing): StepState {
             $readonly = $this->isReadonly($main, $user, $step);
+            $done = $this->isDone($main, $user, $step, $readonly, $marks);
+            $approves = $agreeing && ! $readonly && in_array($step, ValueConsensus::STEPS, true);
+            $approved = $approves && $consensus->hasApproved($main, $user, $step);
 
             return new StepState(
                 step: $step,
-                done: $this->isDone($main, $user, $step, $readonly, $marks),
+                // Several leaders: done once this one approved what is there now (08 · 8.6).
+                done: $done && (! $approves || $approved),
                 readonly: $readonly,
                 minutes: $readonly ? (int) config('diagnosis.readonly_step_minutes') : $step->minutes(),
+                awaiting: $approved ? $consensus->awaiting($main, $step, except: $user) : [],
             );
         }, $main->leaderSteps()));
     }

@@ -8,6 +8,10 @@
         <x-ui.notice>{{ $givenBy ? __('diagnosis.brand.given_by', ['name' => $givenBy]) : __('diagnosis.organization_values.readonly') }}</x-ui.notice>
     @endif
 
+    @if ($consensus !== [])
+        <x-diagnosis.consensus :rows="$consensus" :help="__('diagnosis.consensus.brand_help')" />
+    @endif
+
     <ul class="flex flex-col gap-3">
         {{-- Értékek (gyökér): the values of V3, listed --}}
         <x-ui.card as="li" class="flex flex-col gap-2">
@@ -79,5 +83,5 @@
         @endforeach
     </ul>
 
-    <x-diagnosis.next wire:click="next" :disabled-reason="$canEdit && $doneCount < 4 ? __('diagnosis.brand.next_hint') : null">{{ $this->nextLabel(\App\Enums\DiagnosisStep::Brand) }}</x-diagnosis.next>
+    <x-diagnosis.next wire:click="next" :disabled-reason="$canEdit && $doneCount < 4 ? __('diagnosis.brand.next_hint') : null">{{ $canEdit && $consensus !== [] && ! $approvedByYou ? __('diagnosis.consensus.approve') : $this->nextLabel(\App\Enums\DiagnosisStep::Brand) }}</x-diagnosis.next>
 </div>

@@ -16,6 +16,10 @@
         @if ($state->readonly)
             <span class="block text-sm text-grey-700">{{ __('diagnosis.readonly') }}</span>
         @endif
+        {{-- Several leaders: approved, the others' approval is still missing (08 · 8.6). --}}
+        @if ($state->awaiting !== [])
+            <span class="block text-sm text-grey-700">{{ __('diagnosis.consensus.awaiting', ['names' => \App\Models\MainDiagnosis::joinNames($state->awaiting)]) }}</span>
+        @endif
     </span>
     <span class="shrink-0 whitespace-nowrap text-sm text-grey-700">{{ __('diagnosis.minutes', ['minutes' => $state->minutes]) }}</span>
     <span class="sr-only">· {{ $status }}</span>
