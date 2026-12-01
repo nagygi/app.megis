@@ -53,6 +53,8 @@
             id="{{ $id }}"
             name="{{ $name }}"
             rows="{{ $rows }}"
+            {{-- The browser offers no earlier text: it is written or told anew (Trello #89). --}}
+            autocomplete="off"
             @if ($max) maxlength="{{ $max }}" @endif
             @if ($required) required aria-required="true" @endif
             @if ($hasError) aria-invalid="true" @endif

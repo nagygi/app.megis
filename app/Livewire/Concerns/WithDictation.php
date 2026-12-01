@@ -16,6 +16,7 @@ use App\Services\Materials\MaterialStore;
 use App\Services\Materials\TextCondenser;
 use App\Services\Materials\TextExtractor;
 use Illuminate\Support\Facades\Validator;
+use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
 
@@ -36,10 +37,12 @@ trait WithDictation
     public $dictationFile = null;
 
     /**
-     * Fields waiting for their transcript: field => material id.
+     * Fields waiting for their transcript: field => material id. Set by
+     * dictate() only: the browser cannot point a field at another material.
      *
      * @var array<string, int>
      */
+    #[Locked]
     public array $dictations = [];
 
     public function dictate(string $field, int $seconds, MaterialStore $materials, MaterialPipeline $pipeline): void
@@ -75,9 +78,14 @@ trait WithDictation
     public function pollDictations(): void
     {
         foreach ($this->dictations as $field => $materialId) {
-            $material = Material::query()->whereKey($materialId)->where('user_id', $this->dictationUser()?->id)->first();
+            // Only an own dictation, into a field that can be dictated.
+            $material = Material::query()
+                ->whereKey($materialId)
+                ->where('context', MaterialContext::Dictation)
+                ->where('user_id', $this->dictationUser()?->id)
+                ->first();
 
-            if ($material === null) {
+            if ($material === null || ! $this->canDictate((string) $field)) {
                 unset($this->dictations[$field]);
 
                 continue;

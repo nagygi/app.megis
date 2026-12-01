@@ -1,7 +1,10 @@
 <?php
 
 use App\Enums\MainDiagnosisStage;
+use App\Enums\MaterialContext;
+use App\Enums\MaterialStatus;
 use App\Livewire\Client\ProcessSheet;
+use App\Models\Material;
 use App\Models\Process;
 use App\Services\Ai\AiGateway;
 use App\Services\MainDiagnoses\StageMachine;
@@ -11,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\StructuredTextResponse;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -144,6 +148,21 @@ it('does not read a file into the description once the reading has started', fun
         ->assertForbidden();
 
     expect($process->refresh()->description)->toBe('A hét hibái.');
+});
+
+it('never lets the browser point a field at another material (Trello #89)', function () {
+    [$component, $process] = descriptionSheet('Havi zárás.');
+    $mirror = Material::factory()->create([
+        'context' => MaterialContext::Mirror,
+        'user_id' => auth('web')->id(),
+        'text' => 'Egy korábbi tükör szövege.',
+        'status' => MaterialStatus::Processed,
+    ]);
+
+    expect(fn () => $component->set('dictations', ['description' => $mirror->id]))->toThrow(CannotUpdateLockedPropertyException::class);
+
+    $component->call('pollDictations')->assertSet('description', 'Havi zárás.');
+    expect($process->refresh()->description)->toBe('Havi zárás.');
 });
 
 it('offers writing, telling and uploading on the description of an editable sheet', function () {

@@ -8,6 +8,7 @@ use App\Enums\CapabilityState;
 use App\Enums\FindingStatus;
 use App\Enums\MainDiagnosisStage;
 use App\Enums\MainDiagnosisSubject;
+use App\Enums\MaterialContext;
 use App\Models\CapabilityAssessment;
 use App\Models\CapabilityFinding;
 use App\Models\CapabilityTrace;
@@ -118,7 +119,8 @@ class CapabilityOverview
             return [];
         }
 
-        $materials = Material::query()->where('parent_diagnosis_id', $main->diagnosis_id)->whereNotNull('user_id')->get(['id', 'user_id'])->keyBy('id');
+        // Only the Képességek texts: a mirror's quote is never a capability quote (Trello #89).
+        $materials = Material::query()->where('parent_diagnosis_id', $main->diagnosis_id)->where('context', MaterialContext::CapabilityStory)->whereNotNull('user_id')->get(['id', 'user_id'])->keyBy('id');
         $quotingPeers = $main->quotingPeerIds();
         $visible = fn (?int $userId) => $userId === $viewer->id || ($userId !== $main->leader_id && in_array($userId, $quotingPeers, true));
 

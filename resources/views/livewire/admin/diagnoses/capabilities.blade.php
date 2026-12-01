@@ -22,7 +22,6 @@
         @unless ($main)
             <x-admin.page-header
                 :title="__('capabilities.review.title').' · '.$diagnosis->name"
-                :description="$diagnosis->user ? __('capabilities.review.person', ['name' => $diagnosis->user->name]) : null"
                 :spaced="false"
             />
         @endunless

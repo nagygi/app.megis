@@ -38,7 +38,8 @@
     @if ($mode === 'record')
         <x-recorder :questions="$questions" check="checkBeforeUpload" :inline-submit="false" />
     @elseif ($mode === 'text')
-        <x-form.textarea name="text" wire:model="text" rows="10" :label="__('mirror.text_label')" :help="__('mirror.text_help')" maxlength="{{ config('megis.mirror.text_max_characters') }}" required />
+        {{-- Typed or told anew every time: the browser offers no earlier text (Trello #89). --}}
+        <x-form.textarea name="text" wire:model="text" rows="10" :label="__('mirror.text_label')" :help="__('mirror.text_help')" maxlength="{{ config('megis.mirror.text_max_characters') }}" autocomplete="off" required />
     @else
         {{-- Framed like the recorder, so the three read as tabs of one panel. --}}
         <x-ui.card padding="lg">

@@ -8,6 +8,7 @@ use App\Enums\FindingKind;
 use App\Enums\FindingStatus;
 use App\Enums\InboxItemType;
 use App\Enums\MainDiagnosisStage;
+use App\Enums\MainDiagnosisSubject;
 use App\Enums\MaterialContext;
 use App\Enums\MaterialStatus;
 use App\Enums\PatternOrigin;
@@ -76,28 +77,25 @@ function measurementLibrary(): array
 }
 
 /**
- * A signed-in mirror of a leader with a diagnosis built from it (06 · 6.2).
+ * The Képességek text of the leader of a main diagnosis: the one material
+ * the capability measurement reads (NM-12, Trello #89).
  *
- * @return array{organization: Organization, material: Material, diagnosis: Diagnosis}
+ * @param  array<string, mixed>  $overrides  of the main diagnosis
+ * @return array{organization: Organization, leader: User, material: Material, diagnosis: Diagnosis}
  */
-function measuredMirror(): array
+function measuredStory(array $overrides = []): array
 {
-    $organization = Organization::factory()->create();
-    $user = User::factory()->create();
-    $material = Material::factory()->transcribed([
-        ['speaker' => 'Kérdező', 'text' => 'Hogyan döntötök a heti alkalmon?'],
-        ['speaker' => 'Beszélő 1', 'text' => 'A heti alkalom fél éve fut, és minden héten döntünk a következő lépésről.'],
-        ['speaker' => 'Beszélő 1', 'text' => 'Amikor sok a munka, először a heti alkalom marad el.'],
-        ['speaker' => 'Beszélő 1', 'text' => 'A döntést nem mi hozzuk, a központ dönt a büdzséről.'],
-    ])->create([
-        'organization_id' => $organization->id,
-        'user_id' => $user->id,
-        'context' => MaterialContext::Mirror,
-        'status' => MaterialStatus::Processed,
-    ]);
-    $diagnosis = Diagnosis::factory()->forUser($user, $organization)->create(['material_id' => $material->id]);
+    $setup = diagnosisTeam(peers: 1);
+    $main = startMainDiagnosis($setup, overrides: $overrides);
+    $material = app(MaterialStore::class)->fromTurns([
+        ['speaker' => 'mégis (kérdés)', 'text' => 'Hogyan döntötök a heti alkalmon?'],
+        ['speaker' => 'Vezető', 'text' => 'A heti alkalom fél éve fut, és minden héten döntünk a következő lépésről.'],
+        ['speaker' => 'Vezető', 'text' => 'Amikor sok a munka, először a heti alkalom marad el.'],
+        ['speaker' => 'Vezető', 'text' => 'A döntést nem mi hozzuk, a központ dönt a büdzséről.'],
+    ], MaterialContext::CapabilityStory, $setup['leader'], $setup['organization']);
+    $material->update(['parent_diagnosis_id' => $main->diagnosis_id, 'status' => MaterialStatus::Processed]);
 
-    return compact('organization', 'material', 'diagnosis');
+    return ['organization' => $setup['organization'], 'leader' => $setup['leader'], 'material' => $material, 'diagnosis' => $main->diagnosis];
 }
 
 /**
@@ -118,44 +116,84 @@ function fakeCapabilityAi(array &$inputs = []): void
         }
 
         return ['traces' => [
-            ['quote' => 'A heti alkalom fél éve fut, és minden héten döntünk a következő lépésről.', 'location' => '2', 'speaker' => 'Beszélő 1', 'speaker_role' => 'leader', 'level' => 'csapat', 'direction' => 'positive', 'directness' => 'observed', 'raw' => true, 'flags' => [], 'capabilities' => ['K1'], 'preconditions' => [], 'alternative_reading' => 'Csak megszokás.', 'candidate' => 'none', 'candidate_note' => ''],
-            ['quote' => 'Amikor sok a munka, először a heti alkalom marad el.', 'location' => '3', 'speaker' => 'Beszélő 1', 'speaker_role' => 'leader', 'level' => 'csapat', 'direction' => 'negative', 'directness' => 'self_report', 'raw' => true, 'flags' => ['bogus_flag'], 'capabilities' => ['K1', 'K99'], 'preconditions' => [], 'alternative_reading' => '', 'candidate' => 'none', 'candidate_note' => ''],
-            ['quote' => 'A döntést nem mi hozzuk, a központ dönt a büdzséről.', 'location' => '4', 'speaker' => 'Beszélő 1', 'speaker_role' => 'leader', 'level' => 'szervezet', 'direction' => 'negative', 'directness' => 'self_report', 'raw' => true, 'flags' => [], 'capabilities' => [], 'preconditions' => [['code' => 'E1', 'direction' => 'negative'], ['code' => 'X7', 'direction' => 'negative']], 'alternative_reading' => '', 'candidate' => 'missing_capability', 'candidate_note' => 'Mandátum a büdzséről.'],
-            ['quote' => 'Hogyan döntötök a heti alkalmon?', 'location' => '1', 'speaker' => 'Kérdező', 'speaker_role' => 'interviewer', 'level' => 'csapat', 'direction' => 'positive', 'directness' => 'observed', 'raw' => true, 'flags' => [], 'capabilities' => ['K1'], 'preconditions' => [], 'alternative_reading' => '', 'candidate' => 'none', 'candidate_note' => ''],
-            ['quote' => 'Ezt senki nem mondta így.', 'location' => '9', 'speaker' => 'Beszélő 1', 'speaker_role' => 'leader', 'level' => 'csapat', 'direction' => 'positive', 'directness' => 'observed', 'raw' => true, 'flags' => [], 'capabilities' => ['K1'], 'preconditions' => [], 'alternative_reading' => '', 'candidate' => 'none', 'candidate_note' => ''],
+            ['quote' => 'A heti alkalom fél éve fut, és minden héten döntünk a következő lépésről.', 'location' => '2', 'speaker' => 'Vezető', 'speaker_role' => 'leader', 'level' => 'csapat', 'direction' => 'positive', 'directness' => 'observed', 'raw' => true, 'flags' => [], 'capabilities' => ['K1'], 'preconditions' => [], 'alternative_reading' => 'Csak megszokás.', 'candidate' => 'none', 'candidate_note' => ''],
+            ['quote' => 'Amikor sok a munka, először a heti alkalom marad el.', 'location' => '3', 'speaker' => 'Vezető', 'speaker_role' => 'leader', 'level' => 'csapat', 'direction' => 'negative', 'directness' => 'self_report', 'raw' => true, 'flags' => ['bogus_flag'], 'capabilities' => ['K1', 'K99'], 'preconditions' => [], 'alternative_reading' => '', 'candidate' => 'none', 'candidate_note' => ''],
+            ['quote' => 'A döntést nem mi hozzuk, a központ dönt a büdzséről.', 'location' => '4', 'speaker' => 'Vezető', 'speaker_role' => 'leader', 'level' => 'szervezet', 'direction' => 'negative', 'directness' => 'self_report', 'raw' => true, 'flags' => [], 'capabilities' => [], 'preconditions' => [['code' => 'E1', 'direction' => 'negative'], ['code' => 'X7', 'direction' => 'negative']], 'alternative_reading' => '', 'candidate' => 'missing_capability', 'candidate_note' => 'Mandátum a büdzséről.'],
+            ['quote' => 'Hogyan döntötök a heti alkalmon?', 'location' => '1', 'speaker' => 'mégis (kérdés)', 'speaker_role' => 'interviewer', 'level' => 'csapat', 'direction' => 'positive', 'directness' => 'observed', 'raw' => true, 'flags' => [], 'capabilities' => ['K1'], 'preconditions' => [], 'alternative_reading' => '', 'candidate' => 'none', 'candidate_note' => ''],
+            ['quote' => 'Ezt senki nem mondta így.', 'location' => '9', 'speaker' => 'Vezető', 'speaker_role' => 'leader', 'level' => 'csapat', 'direction' => 'positive', 'directness' => 'observed', 'raw' => true, 'flags' => [], 'capabilities' => ['K1'], 'preconditions' => [], 'alternative_reading' => '', 'candidate' => 'none', 'candidate_note' => ''],
         ]];
     });
 }
 
 beforeEach(function () {
-    // The fixtures are signed-in mirrors outside a main diagnosis: measured here on purpose.
-    config(['megis.capabilities.measurement.enabled' => true, 'megis.capabilities.measurement.plain_mirrors' => true]);
+    config(['megis.capabilities.measurement.enabled' => true]);
 });
 
-it('measures the materials of a diagnosis, not the public mirror or an occasion outside a diagnosis (NM-12)', function () {
+it('measures only the Képességek text of a main diagnosis, while the measurement is on (NM-12, Trello #89)', function () {
     $policy = app(CapabilityMeasurementPolicy::class);
     $organization = Organization::factory()->create();
     $material = fn (array $attributes) => Material::factory()->create(['organization_id' => $organization->id, ...$attributes]);
     $main = MainDiagnosis::factory()->create();
+    $story = $material(['context' => MaterialContext::CapabilityStory, 'parent_diagnosis_id' => $main->diagnosis_id]);
 
-    // By default a mirror outside a main diagnosis is not measured: nobody told situations for it (Trello #89).
-    config(['megis.capabilities.measurement.plain_mirrors' => false]);
-    expect($policy->appliesTo($material(['context' => MaterialContext::Mirror])))->toBeFalse()
-        ->and($policy->appliesTo($material(['context' => MaterialContext::Mirror, 'parent_diagnosis_id' => $main->diagnosis_id])))->toBeTrue()
-        ->and($policy->appliesTo($material(['context' => MaterialContext::AdminUpload])))->toBeTrue();
+    expect($policy->appliesTo($story))->toBeTrue();
 
-    config(['megis.capabilities.measurement.plain_mirrors' => true]);
-    expect($policy->appliesTo($material(['context' => MaterialContext::Mirror])))->toBeTrue()
-        ->and($policy->appliesTo($material(['context' => MaterialContext::AdminUpload])))->toBeTrue()
-        ->and($policy->appliesTo($material(['context' => MaterialContext::Occasion, 'parent_diagnosis_id' => $main->diagnosis_id])))->toBeTrue()
-        ->and($policy->appliesTo($material(['context' => MaterialContext::Occasion])))->toBeFalse()
-        ->and($policy->appliesTo(Material::factory()->create(['context' => MaterialContext::PublicMirror])))->toBeFalse();
+    // Never a mirror, an upload or an occasion, in a main diagnosis or outside it.
+    foreach ([MaterialContext::Mirror, MaterialContext::AdminUpload, MaterialContext::Occasion] as $context) {
+        expect($policy->appliesTo($material(['context' => $context])))->toBeFalse()
+            ->and($policy->appliesTo($material(['context' => $context, 'parent_diagnosis_id' => $main->diagnosis_id])))->toBeFalse();
+    }
 
+    expect($policy->appliesTo(Material::factory()->create(['context' => MaterialContext::PublicMirror])))->toBeFalse()
+        ->and($policy->appliesTo($material(['context' => MaterialContext::CapabilityStory])))->toBeFalse();
+
+    // The product's switch and the global one.
     config(['diagnosis.products.full.capability_measurement' => false]);
-    expect($policy->appliesTo($material(['context' => MaterialContext::Occasion, 'parent_diagnosis_id' => $main->diagnosis_id])))->toBeFalse();
+    expect($policy->appliesTo($story))->toBeFalse();
 
-    config(['megis.capabilities.measurement.enabled' => false]);
-    expect($policy->appliesTo($material(['context' => MaterialContext::Mirror])))->toBeFalse();
+    config(['diagnosis.products.full.capability_measurement' => true, 'megis.capabilities.measurement.enabled' => false]);
+    expect($policy->appliesTo($story))->toBeFalse();
+});
+
+it('reads no capability from a mirror: what an earlier measurement found there stays stored, uncounted and unseen (Trello #89)', function () {
+    $library = measurementLibrary();
+    [$setup, $main] = runningDiagnosis();
+    $mirror = Material::factory()->create([
+        'organization_id' => $setup['organization']->id, 'user_id' => $setup['leader']->id, 'context' => MaterialContext::Mirror,
+        'parent_diagnosis_id' => $main->diagnosis_id, 'status' => MaterialStatus::Processed,
+    ]);
+    $trace = CapabilityTrace::query()->create([
+        'organization_id' => $mirror->organization_id, 'material_id' => $mirror->id, 'speaker' => 'Beszélő 1', 'speaker_role' => 'leader',
+        'quote' => 'A tükörben elmondott heti alkalom.', 'subject_level' => CapabilityLevel::Team, 'direction' => TraceDirection::Positive,
+        'directness' => TraceDirectness::Observed, 'is_raw' => true,
+    ]);
+    CapabilityFinding::query()->create([
+        'organization_id' => $mirror->organization_id, 'material_id' => $mirror->id, 'capability_id' => $library['capability']->id,
+        'pattern_id' => $library['presence']->id, 'kind' => FindingKind::Pattern, 'subject_level' => CapabilityLevel::Team,
+        'status' => FindingStatus::Proposed, 'machine_confidence' => CapabilityConfidence::Medium,
+    ])->traces()->attach($trace);
+
+    app(CapabilityAssessmentService::class)->refresh($main->diagnosis);
+
+    expect(CapabilityAssessment::query()->where('diagnosis_id', $main->diagnosis_id)->exists())->toBeFalse()
+        ->and(InboxItem::query()->open()->where('type', InboxItemType::CapabilityReview)->exists())->toBeFalse()
+        ->and(CapabilityFinding::query()->whereBelongsTo($mirror)->count())->toBe(1);
+
+    actingAsAdmin();
+    Livewire::test(Capabilities::class, ['diagnosis' => $main->diagnosis])
+        ->assertOk()
+        ->assertDontSee('A tükörben elmondott heti alkalom.')
+        ->assertDontSee(route('admin.materials.show', $mirror));
+});
+
+it('names the person of a one-person diagnosis in its review row (Trello #89)', function () {
+    measurementLibrary();
+    ['material' => $material, 'leader' => $leader] = measuredStory(['subject' => MainDiagnosisSubject::Person->value, 'team_id' => null]);
+    fakeCapabilityAi();
+
+    DetectCapabilities::dispatchSync($material);
+
+    expect(InboxItem::query()->open()->where('type', InboxItemType::CapabilityReview)->sole()->summary)->toContain($leader->name);
 });
 
 it('keeps codes, names and case labels out of the catalogs the AI reads (NM-12)', function () {
@@ -177,7 +215,7 @@ it('keeps codes, names and case labels out of the catalogs the AI reads (NM-12)'
 
 it('finds traces and findings, drops the interviewer and a quote not in the material (NM-12)', function () {
     ['capability' => $capability, 'presence' => $presence, 'absence' => $absence] = measurementLibrary();
-    ['material' => $material, 'diagnosis' => $diagnosis] = measuredMirror();
+    ['material' => $material, 'diagnosis' => $diagnosis] = measuredStory();
     $inputs = [];
     fakeCapabilityAi($inputs);
 
@@ -202,7 +240,7 @@ it('finds traces and findings, drops the interviewer and a quote not in the mate
         ->and($findings[$absence->id]->needs_first_approval)->toBeTrue()
         ->and($findings[$presence->id]->traces->pluck('id')->all())->toBe([$traces[0]->id])
         ->and($inputs[0])->toStartWith('Anyag:')
-        ->and($inputs[0])->toContain('2. Beszélő 1: A heti alkalom fél éve fut');
+        ->and($inputs[0])->toContain('2. Vezető: A heti alkalom fél éve fut');
 
     // The diagnosis: present at team level, low (one source); E1 absent; a Beérkező row each for review and candidates.
     $assessment = $diagnosis->capabilityAssessments()->sole();
@@ -210,18 +248,17 @@ it('finds traces and findings, drops the interviewer and a quote not in the mate
     expect($assessment->state)->toBe(CapabilityState::Present)
         ->and($assessment->confidence)->toBe(CapabilityConfidence::Low)
         // The absence finding rests on a trace a detector-error pattern blocks: it does not count, not even as pending.
-        ->and(collect($assessment->automatic_basis['basis'])->pluck('key')->all())->toBe(['present', 'one_source'])
+        // Only the leader told it so far: one perspective, one source.
+        ->and(collect($assessment->automatic_basis['basis'])->pluck('key')->all())->toBe(['present', 'one_perspective', 'one_source'])
         ->and($diagnosis->preconditionAssessments()->whereHas('precondition', fn ($query) => $query->where('code', 'E1'))->sole()->value)->toBe(PreconditionValue::Absent)
         ->and($diagnosis->preconditionAssessments()->count())->toBe(9)
         ->and(InboxItem::query()->open()->where('type', InboxItemType::CapabilityReview)->sole()->diagnosis_id)->toBe($diagnosis->id)
-        // Whose the mirror is, so the quotes are not taken for someone else's (Trello #89).
-        ->and(InboxItem::query()->open()->where('type', InboxItemType::CapabilityReview)->sole()->summary)->toContain($material->loadMissing('user')->user->name)
         ->and(InboxItem::query()->open()->where('type', InboxItemType::CapabilityCandidate)->count())->toBe(1);
 });
 
 it('keeps what an admin decided when the measurement runs again (NM-12)', function () {
     ['presence' => $presence] = measurementLibrary();
-    ['material' => $material, 'diagnosis' => $diagnosis] = measuredMirror();
+    ['material' => $material, 'diagnosis' => $diagnosis] = measuredStory();
     fakeCapabilityAi();
     DetectCapabilities::dispatchSync($material);
 
@@ -245,7 +282,7 @@ it('keeps what an admin decided when the measurement runs again (NM-12)', functi
 
 it('opens its own Beérkező row when it fails, and "Újra" restarts only the capability measurement (NM-12)', function () {
     measurementLibrary();
-    ['material' => $material] = measuredMirror();
+    ['material' => $material] = measuredStory();
     AiGateway::fake(fn () => throw new RuntimeException('Provider timeout'));
 
     $job = new DetectCapabilities($material);
@@ -274,7 +311,7 @@ it('opens its own Beérkező row when it fails, and "Újra" restarts only the ca
 
 it('flags a pattern for review after many false alarms (NY-27)', function () {
     ['absence' => $absence] = measurementLibrary();
-    ['material' => $material] = measuredMirror();
+    ['material' => $material] = measuredStory();
     $statistics = app(PatternStatistics::class);
 
     foreach ([FindingStatus::Rejected, FindingStatus::Rejected, FindingStatus::Confirmed, FindingStatus::Rejected] as $outcome) {
@@ -294,7 +331,7 @@ it('flags a pattern for review after many false alarms (NY-27)', function () {
 
 it('lets the admin decide on the capability page, "magas" only by hand (NM-12)', function () {
     ['presence' => $presence, 'absence' => $absence] = measurementLibrary();
-    ['material' => $material, 'diagnosis' => $diagnosis] = measuredMirror();
+    ['material' => $material, 'diagnosis' => $diagnosis] = measuredStory();
     fakeCapabilityAi();
     DetectCapabilities::dispatchSync($material);
     actingAsAdmin();
@@ -305,8 +342,8 @@ it('lets the admin decide on the capability page, "magas" only by hand (NM-12)',
         ->assertSee('RC-46')
         ->assertSee('A heti alkalom fél éve fut')
         // The source of the quotes: whose material, with a link to its full text (Trello #89).
-        ->assertSee('Kitöltő: '.$material->loadMissing('user')->user->name)
         ->assertSee(route('admin.materials.show', $material))
+        ->assertSee($material->loadMissing('user')->user->name)
         ->assertSee('Forrás:')
         ->assertSee('egyenként hagyd jóvá (NY-26)')
         ->assertSee('Kevés még az adat')
@@ -351,19 +388,31 @@ it('keeps the capabilities of a published main diagnosis as they are (NM-12)', f
 });
 
 it('opens the capability page for admins only (NM-12)', function () {
-    ['diagnosis' => $diagnosis] = measuredMirror();
+    ['diagnosis' => $diagnosis] = measuredStory();
 
     $this->get(route('admin.diagnoses.capabilities', $diagnosis))->assertRedirect(route('admin.login'));
 
     actingAsAdmin();
     $this->get(route('admin.diagnoses.capabilities', $diagnosis))->assertOk()->assertSee('Még nincs képesség-találat');
     $this->get(route('admin.diagnoses.show', $diagnosis))->assertOk()->assertSee(route('admin.diagnoses.capabilities', $diagnosis));
+
+    // A mirror's own diagnosis has no capabilities to look at: an earlier measurement's rows stay unseen (Trello #89).
+    $user = User::factory()->create();
+    $mirror = Diagnosis::factory()->forUser($user, $diagnosis->organization)->create([
+        'material_id' => Material::factory()->create(['context' => MaterialContext::Mirror, 'user_id' => $user->id, 'organization_id' => $diagnosis->organization_id])->id,
+    ]);
+    CapabilityAssessment::query()->create([
+        'diagnosis_id' => $mirror->id, 'capability_id' => Capability::factory()->create(['code' => 'RC-77'])->id,
+        'subject_level' => CapabilityLevel::Team, 'automatic_state' => CapabilityState::Absent, 'state' => CapabilityState::Absent,
+    ]);
+    $this->get(route('admin.diagnoses.show', $mirror))->assertOk()->assertDontSee(route('admin.diagnoses.capabilities', $mirror));
+    $this->get(route('admin.diagnoses.capabilities', $mirror))->assertOk()->assertSee('Még nincs képesség-találat')->assertDontSee('RC-77');
 });
 
 it('never measures while the switch is off, so the value tests stay as they are (NM-12)', function () {
     config(['megis.capabilities.measurement.enabled' => false]);
     measurementLibrary();
-    ['material' => $material, 'diagnosis' => $diagnosis] = measuredMirror();
+    ['material' => $material, 'diagnosis' => $diagnosis] = measuredStory();
     AiGateway::fake([]);
 
     DetectCapabilities::dispatchSync($material);

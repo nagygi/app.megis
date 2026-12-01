@@ -121,8 +121,8 @@ php artisan megis:transcription:compare felvetel.mp3 --model=openai:gpt-4o-trans
   - Betöltődik a Képesség, a Képesség-részletek, a Minta és a Szabálykönyv fül.
   - A fájlban személyes adatot tartalmazó fülek is vannak (Bizonyíték, Kapcsolat, Esettár, Találat). Ezek nem töltődnek be, csak a Sheet által számolt mintánkénti darabszámaik. A fájl ne kerüljön a kódtárba.
 - **Képességmérés (NM-12):**
-  - Az értékmérés után minden diagnózis-anyagon lefut, az `ai` queue-n: Teljes, Snapshot, admin-feltöltés, a fődiagnózison belüli tükör. A fődiagnózison kívüli bejelentkezett tükör alapból nem mérődik.
-  - Kikapcsolás: `CAPABILITY_MEASUREMENT=false`. Admin-feltöltés fődiagnózison kívül: `CAPABILITY_MEASUREMENT_PLAIN=false`. A fődiagnózison kívüli tükör bekapcsolása: `CAPABILITY_MEASUREMENT_PLAIN_MIRROR=true`. Termékenként: `config/diagnosis.php`, `capability_measurement`.
+  - Csak a fődiagnózis Képességek lépésének szövegén fut, az `ai` queue-n. Értéktükrön, admin-feltöltésen és folyamat-alkalmon nem.
+  - Kikapcsolás: `CAPABILITY_MEASUREMENT=false`. Termékenként: `config/diagnosis.php`, `capability_measurement`. Ha bármelyik ki van kapcsolva, a Képességek lépés sem jelenik meg.
   - Csak betöltött Képességtárral fut. Üres tárnál az anyag „kihagyva” jelölést kap, AI-hívás nélkül.
   - Átnézés az adminban: a diagnózis *Képességek* füle.
   - Próbafutás egy anyagon, mentés nélkül: `php artisan megis:capabilities:run {anyag} --dry`.

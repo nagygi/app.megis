@@ -15,7 +15,7 @@ return [
     |
     */
 
-    'version' => '1.121',
+    'version' => '1.122',
 
     // Set by the deploy script, shown on Rendszer → Health (docs/uzemeltetes.md · 3).
     'deployed_at' => env('MEGIS_DEPLOYED_AT'),
@@ -94,15 +94,12 @@ return [
         'matching_batch' => 60,
     ],
 
-    // Képességmérés (NM-12): the AI reads every diagnosis material for capability
-    // traces after the value measurement. The switch and the limits keep the cost in hand.
+    // Képességmérés (NM-12): the AI reads the text of the Képességek step for
+    // capability traces, never a mirror (Trello #89). The switch here and the
+    // product's own (config/diagnosis.php) turn it on; the limits keep the cost in hand.
     'capabilities' => [
         'measurement' => [
             'enabled' => (bool) env('CAPABILITY_MEASUREMENT', true),
-            // Diagnoses outside a main diagnosis: an admin upload.
-            'plain_diagnoses' => (bool) env('CAPABILITY_MEASUREMENT_PLAIN', true),
-            // A signed-in mirror outside a main diagnosis: off, nobody told situations for it.
-            'plain_mirrors' => (bool) env('CAPABILITY_MEASUREMENT_PLAIN_MIRROR', false),
             // Step B asks about at most this many capabilities per material.
             'max_capabilities_per_material' => 20,
             // Traces sent to one step B call.

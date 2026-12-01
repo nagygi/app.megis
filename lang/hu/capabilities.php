@@ -73,7 +73,6 @@ return [
         'materials' => 'Anyagok',
         'not_measured' => 'nem mért',
         'no_materials' => 'Ehhez a diagnózishoz még nincs feldolgozott anyag.',
-        'person' => 'Kitöltő: :name',
         'source' => 'Forrás:',
         'rerun' => 'Újrafuttatás',
         'confirm_rerun' => 'Újrafuttatod a képességmérést ezen az anyagon? Ez újabb AI-hívásokkal jár. Amiről már döntöttél, megmarad.',

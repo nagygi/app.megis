@@ -25,6 +25,7 @@ use App\Services\Capabilities\Measurement\SubjectContext;
 use App\Services\Capabilities\Measurement\TraceInput;
 use App\Services\Diagnoses\DiagnosisCalculator;
 use App\Services\Inbox\InboxService;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -305,18 +306,22 @@ class CapabilityAssessmentService
     }
 
     /**
-     * The materials a diagnosis reads: those of a main diagnosis without the
-     * withdrawn peers (18 · 18.4, 25 · 25.6), or the material of a plain one.
+     * The materials a diagnosis reads: the Képességek texts of a main diagnosis
+     * without the withdrawn peers (18 · 18.4, 25 · 25.6). Capabilities come
+     * from that step only: what an earlier measurement found in a mirror or
+     * another material stays stored but no longer counts (Trello #89).
      *
-     * @return Collection<int, Material>
+     * @return EloquentCollection<int, Material>
      */
-    public function materialsFor(Diagnosis $diagnosis): Collection
+    public function materialsFor(Diagnosis $diagnosis): EloquentCollection
     {
-        if ($diagnosis->main !== null) {
-            return app(DiagnosisCalculator::class)->materials($diagnosis->main);
-        }
+        $materials = match (true) {
+            $diagnosis->main !== null => app(DiagnosisCalculator::class)->materials($diagnosis->main),
+            $diagnosis->material_id !== null => Material::query()->whereKey($diagnosis->material_id)->get(),
+            default => new EloquentCollection,
+        };
 
-        return $diagnosis->material_id === null ? collect() : Material::query()->whereKey($diagnosis->material_id)->get();
+        return $materials->filter(fn (Material $material) => $material->context === MaterialContext::CapabilityStory)->values();
     }
 
     /**

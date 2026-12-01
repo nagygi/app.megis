@@ -2,6 +2,34 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
+## 1.122 · – · 2026-12-01
+
+Képességet csak a Képességek lépés szövegéből mérünk, az Értéktükörből soha. A diktálás nem fogad el a böngészőtől más anyagot, és a hosszabb szövegmezők nem ajánlanak fel korábbi szöveget (Trello: „Képességek bekérése BUG”, 2. kör).
+
+- **Ellenőrzés:** a ResprayTeszt2 tükre a böngészőből jött beírt szövegként, 53 másodperccel a fiók aktiválása után.
+  - A szerver nem tölt semmit a tükör mezőjébe.
+  - Más szervezet anyagát egyetlen kódút sem viszi át.
+- **Mit mér a képességmérés:**
+  - **Eddig:** minden fődiagnózis-anyagot (tükör, admin-feltöltés, folyamat-alkalom, Képességek lépés), és fődiagnózison kívül az admin-feltöltést.
+  - **Most:** csak a fődiagnózis Képességek lépésének szövegét. Akkor fut, ha a mérés globálisan (`CAPABILITY_MEASUREMENT`) és a terméknél (`config/diagnosis.php`, `capability_measurement`) is be van kapcsolva.
+  - Az ismeretlen termék nem mérődik. Eddig a mérés ilyenkor futott, a Képességek lépés viszont nem jelent meg.
+  - Megszűnt env-kulcsok: `CAPABILITY_MEASUREMENT_PLAIN` és az 1.120-ban bevezetett `CAPABILITY_MEASUREMENT_PLAIN_MIRROR`. Ha be vannak állítva, nincs hatásuk.
+- **Korábbi mérések:** a tükörből és más anyagból mért nyomok és találatok az adatbázisban maradnak. Nem számítanak bele a képességekbe, és nem látszanak:
+  - a Képességek fül és a számítás csak a Képességek lépés anyagait olvassa;
+  - az ügyfél képesség-idézetei is csak ezekből jönnek;
+  - az önálló diagnózis (például egy Értéktükör) Képességek oldala üres. A diagnózis oldaláról lekerült a Képességek gomb.
+  - A már publikált vagy lezárt fődiagnózis képességei nem változnak.
+  - A még nyitott „Képességek átnézése” sort kézzel kell lezárni.
+- **Az 1.120 változásaiból:**
+  - Marad: a „Forrás:” sor és a Beérkező kitöltő-neve. A név a személyre szóló fődiagnózisnál jelenik meg.
+  - Kikerült: a „Kitöltő: {név}” fejléc.
+- **Hibajavítás:** az admin Képességek oldala 500-as hibát adott olyan diagnózisnál, amelynek nincs anyaga. Az 1.120 óta volt így.
+- **Diktálás:**
+  - **Eddig:** a böngésző átírhatta, melyik mező melyik anyagra vár. Így egy saját, nem diktált anyag (például egy korábbi tükör) szövege is bekerülhetett egy mezőbe, akár egy nem diktálható mezőbe is.
+  - **Most:** ezt a listát csak a szerver írja. A mezőbe csak saját diktálás kerül, és csak diktálható mezőbe.
+- **Szövegmezők:** az Értéktükör szövegmezője és minden hosszabb szövegmező `autocomplete="off"`. A böngésző nem ajánl fel és nem tölt vissza korábbi szöveget. A vágólapot és a telefonos billentyűzet javaslatait az oldal nem tudja tiltani.
+- Jegyszöveg: NM-12.
+
 ## 1.121 · 895abe5 · 2026-12-01
 
 Meghívó levelek: a tárgy és a szöveg szervezetenként átírható, az új Meghívók fülön.

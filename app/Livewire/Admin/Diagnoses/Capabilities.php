@@ -166,18 +166,20 @@ class Capabilities extends Component
     {
         // Whose each material is: the quotes are only placed with their source (Trello #89).
         $materials = $assessments->materialsFor($this->diagnosis)->loadMissing('user');
-        $this->diagnosis->loadMissing('user');
         $findings = CapabilityFinding::query()
             ->whereIn('material_id', $materials->pluck('id'))
             ->with(['pattern', 'traces', 'reviewer'])
             ->orderBy('id')
             ->get()
             ->groupBy(fn (CapabilityFinding $finding) => $finding->capability_id.'|'.$finding->subject_level->value);
-        $assessmentRows = $this->diagnosis->capabilityAssessments()
+        // Capabilities come from the Képességek step of a main diagnosis only: what a
+        // mirror's own diagnosis got from an earlier measurement stays stored, unseen (Trello #89).
+        $main = $this->diagnosis->main;
+        $assessmentRows = $main === null ? collect() : $this->diagnosis->capabilityAssessments()
             ->with(['capability', 'blocker'])
             ->get()
             ->sortBy(fn (CapabilityAssessment $assessment) => [array_search($assessment->subject_level, CapabilityLevel::cases(), true), $assessment->capability->code]);
-        $preconditions = $this->diagnosis->preconditionAssessments()->with('precondition')->get()->sortBy('precondition.code');
+        $preconditions = $main === null ? collect() : $this->diagnosis->preconditionAssessments()->with('precondition')->get()->sortBy('precondition.code');
 
         foreach ($preconditions as $row) {
             $this->preconditionValues[$row->id] ??= $row->value->value;
@@ -189,7 +191,7 @@ class Capabilities extends Component
         }
 
         return view('livewire.admin.diagnoses.capabilities', [
-            'main' => $this->diagnosis->main,
+            'main' => $main,
             'materials' => $materials,
             'materialsById' => $materials->keyBy('id'),
             'groups' => $assessmentRows->groupBy(fn (CapabilityAssessment $assessment) => $assessment->subject_level->value),
