@@ -2,7 +2,7 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
-## 1.120 · – · 2026-12-01
+## 1.120 · c4be290 · 2026-12-01
 
 Képességek: az admin látja, honnan jönnek az idézetek; a fődiagnózison kívüli Értéktükröt nem mérjük képességre (Trello: „Képességek bekérése BUG”).
 
