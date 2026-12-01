@@ -55,7 +55,7 @@ class ReportBuilder
      */
     public function build(MainDiagnosis $main): array
     {
-        $main->loadMissing(['diagnosis.organization', 'diagnosis.team', 'leader', 'valueSetVersion']);
+        $main->loadMissing(['diagnosis.organization', 'diagnosis.team', 'leaders', 'valueSetVersion']);
         $diagnosis = $main->diagnosis;
         $rows = $this->reading->rows($main)->load('traces');
         $definitions = collect($main->valueSetVersion?->snapshot['values'] ?? [])->keyBy('value_id');
@@ -88,7 +88,8 @@ class ReportBuilder
                 'subject_name' => $main->subjectName(),
                 'organization' => $diagnosis->organization->name,
                 'team' => $diagnosis->team?->name,
-                'leader' => $main->leader->name,
+                'leader' => $main->leaderNames(),
+                'leader_count' => count($main->leaderIds()),
                 'product' => $main->product_name,
                 'snapshot' => $main->isSnapshot(),
                 'has_peers' => $main->hasPeers(),
@@ -136,14 +137,14 @@ class ReportBuilder
     }
 
     /**
-     * Who sees the report (27 · 27.1): the leader and the organization's
+     * Who sees the report (27 · 27.1): the leaders and the organization's
      * leaders; a person inside a company only themselves.
      *
      * @return Collection<int, User>
      */
     public function viewers(MainDiagnosis $main): Collection
     {
-        $users = collect([$main->leader]);
+        $users = $main->leaders()->get();
 
         if ($main->subject->value !== 'person') {
             $leaders = Membership::query()
@@ -323,7 +324,8 @@ class ReportBuilder
 
         return [
             'who' => [
-                'leader' => $main->leader->name,
+                'leader' => $main->leaderNames(),
+                'leaders' => count($main->leaderIds()),
                 'subject' => $main->subjectName(),
                 'peers' => $main->peers()->count(),
                 'answered' => $this->threshold->peersAnswered($main),

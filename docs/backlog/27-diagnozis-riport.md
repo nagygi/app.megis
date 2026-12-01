@@ -27,7 +27,7 @@ A Belső snapshotnál mindez egy lapon van (S1, S1·b). A számok és a mondatok
   - sárga doboz: a mégis javaslata;
   - az állítás alatt: „a diagnózis állítása · a mégis átnézte · bizonyítékok ›”.
 - **Minden fejezet alján** „Magatokra ismertek?” (28).
-- **Ki látja:** a diagnózis vezetője és a szervezet „szervezet vezetője” címkéjű felhasználói, mert a szervezet értékei az övék, és nekik szól a diagnózis. Magánszemélynél a felhasználó maga. A társ nem látja (V9), ő az Útravalót kapja (29). Kivétel az egyfős, cégen belüli diagnózis (17.2): azt csak a felhasználó és a mégis látja.
+- **Ki látja:** a diagnózis vezetője (több vezetőnél mindegyikük, 17 · 17.2) és a szervezet „szervezet vezetője” címkéjű felhasználói, mert a szervezet értékei az övék, és nekik szól a diagnózis. Magánszemélynél a felhasználó maga. A társ nem látja (V9), ő az Útravalót kapja (29). Kivétel az egyfős, cégen belüli diagnózis (17.2): azt csak a felhasználó és a mégis látja.
 
 ### 27.2 A válasz (R0)
 

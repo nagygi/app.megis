@@ -134,12 +134,12 @@ class InboxItem extends Model
 
     /**
      * The customer the row is about, whose datasheet it links (33 · 33.1):
-     * the invitee, the leader, the one who gave feedback, booked or uploaded.
+     * the invitee, the (first) leader, the one who gave feedback, booked or uploaded.
      */
     public function subjectUser(): ?User
     {
         return match (true) {
-            $this->subject instanceof MainDiagnosis => $this->subject->leader,
+            $this->subject instanceof MainDiagnosis => $this->subject->leaders->first(),
             $this->subject instanceof MainDiagnosisParticipant,
             $this->subject instanceof ReportFeedback,
             $this->subject instanceof MirrorSession,

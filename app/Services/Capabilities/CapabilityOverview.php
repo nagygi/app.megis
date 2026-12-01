@@ -122,7 +122,9 @@ class CapabilityOverview
         // Only the Képességek texts: a mirror's quote is never a capability quote (Trello #89).
         $materials = Material::query()->where('parent_diagnosis_id', $main->diagnosis_id)->where('context', MaterialContext::CapabilityStory)->whereNotNull('user_id')->get(['id', 'user_id'])->keyBy('id');
         $quotingPeers = $main->quotingPeerIds();
-        $visible = fn (?int $userId) => $userId === $viewer->id || ($userId !== $main->leader_id && in_array($userId, $quotingPeers, true));
+        // A leader's quotes are their own: another leader of the same diagnosis does not see them (17 · 17.2).
+        $leaderIds = $main->leaderIds();
+        $visible = fn (?int $userId) => $userId === $viewer->id || (! in_array($userId, $leaderIds, true) && in_array($userId, $quotingPeers, true));
 
         $findings = CapabilityFinding::query()
             ->whereIn('capability_id', $capabilityIds)

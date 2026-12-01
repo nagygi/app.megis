@@ -4,7 +4,7 @@
         <h2 class="text-xl font-semibold">{{ __('client.home.greeting', ['name' => $firstName]) }}</h2>
         <p>{{ $individual ? __('diagnosis.experience.values_lead_individual') : __('diagnosis.experience.values_lead', ['organization' => $this->organization->name]) }}</p>
         @unless ($this->isLeader())
-            <x-ui.notice>{{ __('diagnosis.experience.peer_visibility', ['count' => $peerThreshold]) }}</x-ui.notice>
+            <x-ui.notice>{{ trans_choice('diagnosis.experience.peer_visibility', count($this->main()->leaderIds()), ['count' => $peerThreshold]) }}</x-ui.notice>
         @endunless
     </div>
 

@@ -19,6 +19,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Diagnoses\DiagnosisCalculator;
 use App\Services\Diagnoses\DiagnosisService;
 use App\Services\Engine\AutomaticDiagnosisBuilder;
 use App\Services\MainDiagnoses\ExperienceService;
@@ -26,6 +27,7 @@ use App\Services\MainDiagnoses\MainDiagnosisService;
 use App\Services\MainDiagnoses\StageMachine;
 use App\Services\Organizations\MembershipService;
 use App\Services\Organizations\OrganizationValueSetService;
+use App\Services\Report\ReportService;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -52,7 +54,7 @@ it('starts a team diagnosis as a draft with the product, the leader and the peer
         ->and($diagnosis->status)->toBe(DiagnosisStatus::Draft)
         ->and($main->stage)->toBe(MainDiagnosisStage::Draft)
         ->and($main->product_key)->toBe(Product::FULL)
-        ->and($main->leader_id)->toBe($setup['leader']->id)
+        ->and($main->leaderIds())->toBe([$setup['leader']->id])
         ->and($main->peers()->pluck('user_id')->all())->toBe([$setup['peers'][0]->id])
         ->and($main->participants()->where('role', ParticipantRole::Peer)->whereNotNull('excluded_at')->pluck('user_id')->all())->toBe([$setup['peers'][1]->id]);
 
@@ -79,11 +81,11 @@ it('adds a new leader to the organization and tags them as the team leader', fun
     $setup = diagnosisTeam();
 
     $main = startMainDiagnosis($setup, invite: false, overrides: [
-        'leader_id' => null,
-        'new_leader' => ['first_name' => 'Anna', 'last_name' => 'Kiss', 'email' => 'anna.kiss@example.com'],
+        'leader_ids' => [],
+        'new_leaders' => [['first_name' => 'Anna', 'last_name' => 'Kiss', 'email' => 'anna.kiss@example.com']],
     ]);
 
-    $leader = $main->leader;
+    $leader = $main->leaders->sole();
     expect($leader->email)->toBe('anna.kiss@example.com')
         ->and(Membership::query()->whereBelongsTo($setup['organization'])->where('user_id', $leader->id)->value('status'))->toBe(MembershipStatus::Added)
         ->and($setup['team']->leaders()->pluck('users.id')->all())->toContain($leader->id);
@@ -103,12 +105,12 @@ it('sends the leader invitation as the first gate', function () {
 it('sends a registration link to a leader without an account', function () {
     $setup = diagnosisTeam();
     $main = startMainDiagnosis($setup, overrides: [
-        'leader_id' => null,
-        'new_leader' => ['first_name' => 'Béla', 'last_name' => 'Új', 'email' => 'bela@example.com'],
+        'leader_ids' => [],
+        'new_leaders' => [['first_name' => 'Béla', 'last_name' => 'Új', 'email' => 'bela@example.com']],
     ]);
 
     Mail::assertQueued(DiagnosisLeaderInvitationMail::class, fn ($mail) => $mail->hasTo('bela@example.com') && $mail->token !== null);
-    expect(Membership::query()->where('user_id', $main->leader_id)->value('status'))->toBe(MembershipStatus::Invited);
+    expect(Membership::query()->where('user_id', $main->leaderIds()[0])->value('status'))->toBe(MembershipStatus::Invited);
 });
 
 it('keeps the invitation back without a contact or, for a non-leader, without organization values', function () {
@@ -125,10 +127,10 @@ it('moves to filling on the leader\'s first view', function () {
     $setup = diagnosisTeam();
     $main = startMainDiagnosis($setup);
 
-    app(MainDiagnosisService::class)->opened($main, $main->leaderParticipant());
+    app(MainDiagnosisService::class)->opened($main, $main->leaderParticipants()->sole());
 
     expect($main->refresh()->stage)->toBe(MainDiagnosisStage::Filling)
-        ->and($main->leaderParticipant()->opened_at)->not->toBeNull();
+        ->and($main->leaderParticipants()->sole()->opened_at)->not->toBeNull();
 });
 
 it('starts running only when every step is done, recording the value set version and inviting the peers', function () {
@@ -208,11 +210,11 @@ it('replaces the leader without an e-mail, keeps the old leader\'s row and makes
     app(MainDiagnosisService::class)->changeLeader($main, $newLeader);
 
     $main->refresh();
-    expect($main->leader_id)->toBe($newLeader->id)
+    expect($main->leaderIds())->toBe([$newLeader->id])
         ->and($main->participants()->where('user_id', $setup['leader']->id)->whereNotNull('replaced_at')->exists())->toBeTrue()
         ->and($main->peers()->where('user_id', $setup['leader']->id)->whereNull('invited_at')->exists())->toBeTrue()
         ->and($main->peers()->where('user_id', $newLeader->id)->exists())->toBeFalse()
-        ->and($main->leaderParticipant()->invited_at)->toBeNull();
+        ->and($main->leaderParticipants()->sole()->invited_at)->toBeNull();
 
     Mail::assertNotQueued(DiagnosisLeaderInvitationMail::class, fn ($mail) => $mail->hasTo($newLeader->email));
     Mail::assertNotQueued(DiagnosisPeerInvitationMail::class, fn ($mail) => $mail->hasTo($setup['leader']->email));
@@ -301,7 +303,85 @@ it('starts a diagnosis for a private person with the own values instead of the o
 
     expect($main->subject)->toBe(MainDiagnosisSubject::Individual)
         ->and($main->diagnosis->level)->toBe(DiagnosisLevel::Organization)
-        ->and($main->leader_id)->toBe($person->id)
+        ->and($main->leaderIds())->toBe([$person->id])
         ->and($main->hasPeers())->toBeFalse()
         ->and(array_map(fn ($step) => $step->value, $main->leaderSteps()))->toBe(['own_values', 'brand', 'experience', 'processes', 'visibility']);
+});
+
+it('starts a team diagnosis with several leaders, invites each of them and keeps them off the peers (17 · 17.2)', function () {
+    $setup = diagnosisTeam(peers: 2);
+    $coLeader = $setup['peers'][0];
+    $main = startMainDiagnosis($setup, overrides: ['leader_ids' => [$setup['leader']->id, $coLeader->id]]);
+
+    expect($main->leaderIds())->toBe([$setup['leader']->id, $coLeader->id])
+        ->and($main->leaderNames())->toBe($setup['leader']->name.' és '.$coLeader->name)
+        ->and($main->peers()->pluck('user_id')->all())->toBe([$setup['peers'][1]->id])
+        ->and($setup['team']->leaders()->pluck('users.id')->all())->toEqualCanonicalizing([$setup['leader']->id, $coLeader->id])
+        ->and($main->leaderParticipants()->whereNull('invited_at')->exists())->toBeFalse();
+
+    Mail::assertQueued(DiagnosisLeaderInvitationMail::class, fn ($mail) => $mail->hasTo($setup['leader']->email));
+    Mail::assertQueued(DiagnosisLeaderInvitationMail::class, fn ($mail) => $mail->hasTo($coLeader->email));
+});
+
+it('starts running only once every leader is done, by any of them (23 · 23.4)', function () {
+    $setup = diagnosisTeam(peers: 2);
+    $coLeader = $setup['peers'][0];
+    $main = startMainDiagnosis($setup, overrides: ['leader_ids' => [$setup['leader']->id, $coLeader->id]]);
+    $service = app(MainDiagnosisService::class);
+
+    completeLeaderSteps($main, $setup['leader']);
+
+    expect(fn () => $service->start($main->refresh(), $setup['leader']))
+        ->toThrow(DiagnosisException::class, 'Még várunk: '.$coLeader->name);
+
+    // Not the organization's leader: the organization values and the brand are read, not written (17 · 17.3).
+    completeLeaderSteps($main, $coLeader);
+    $main->stepMarks()->create(['user_id' => $coLeader->id, 'step' => 'organization_values', 'mark' => StepMark::Viewed]);
+    $main->stepMarks()->create(['user_id' => $coLeader->id, 'step' => 'brand', 'mark' => StepMark::Viewed]);
+
+    $service->start($main->refresh(), $coLeader);
+
+    expect($main->refresh()->stage)->toBe(MainDiagnosisStage::Running)
+        ->and($main->peers()->whereNotNull('invited_at')->pluck('user_id')->all())->toBe([$setup['peers'][1]->id]);
+});
+
+it('adds a leader without an e-mail and takes one off, who becomes a peer; the last one stays (17 · 17.7)', function () {
+    [$setup, $main] = runningDiagnosis();
+    $service = app(MainDiagnosisService::class);
+    $coLeader = $setup['peers'][0];
+
+    $service->addLeader($main, $coLeader);
+
+    expect($main->refresh()->leaderIds())->toBe([$setup['leader']->id, $coLeader->id])
+        ->and($main->peers()->where('user_id', $coLeader->id)->exists())->toBeFalse()
+        ->and($main->leaderParticipants()->where('user_id', $coLeader->id)->value('invited_at'))->toBeNull();
+    Mail::assertNotQueued(DiagnosisLeaderInvitationMail::class, fn ($mail) => $mail->hasTo($coLeader->email));
+
+    $service->removeLeader($main, $setup['leader']);
+
+    expect($main->refresh()->leaderIds())->toBe([$coLeader->id])
+        ->and($main->peers()->where('user_id', $setup['leader']->id)->whereNotNull('invited_at')->exists())->toBeTrue();
+
+    expect(fn () => $service->removeLeader($main->refresh(), $coLeader))->toThrow(DiagnosisException::class, 'Legalább egy vezetőnek maradnia kell.');
+});
+
+it('shows the report to every leader and leaves them out of the peers answered (27 · 27.1, 18 · 18.6)', function () {
+    $setup = diagnosisTeam(peers: 2, organizationLeader: false);
+    $coLeader = $setup['peers'][0];
+    $main = startMainDiagnosis($setup, overrides: ['leader_ids' => [$setup['leader']->id, $coLeader->id]]);
+
+    foreach ([$setup['leader'], $coLeader] as $leader) {
+        $version = app(OrganizationValueSetService::class)->forOrganization($setup['organization'])->latestVersion;
+        $rows = app(ExperienceService::class)->rows($version->snapshot);
+        app(ExperienceService::class)->submit($main, $leader, $version, collect($rows)->mapWithKeys(fn ($row) => [$row['key'] => '4'])->all());
+    }
+
+    app(DiagnosisCalculator::class)->summarize($main->refresh());
+    $main->update(['stage' => MainDiagnosisStage::Published]);
+    $reports = app(ReportService::class);
+
+    expect($main->refresh()->calculation['peers_answered'])->toBe(0)
+        ->and($reports->canView($setup['leader'], $main))->toBeTrue()
+        ->and($reports->canView($coLeader, $main))->toBeTrue()
+        ->and($reports->canView($setup['peers'][1], $main))->toBeFalse();
 });

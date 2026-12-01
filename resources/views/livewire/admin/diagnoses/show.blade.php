@@ -76,8 +76,12 @@
                     <p class="font-semibold">{{ $main->product_name }} · {{ $main->subject->label() }}</p>
                 </div>
                 <div>
-                    <p class="text-sm text-grey-700">{{ $main->subject === \App\Enums\MainDiagnosisSubject::Person ? __('admin.main_diagnoses.person') : __('admin.main_diagnoses.leader') }}</p>
-                    <p><x-admin.user-link :user="$main->leader" /></p>
+                    <p class="text-sm text-grey-700">{{ $main->subject === \App\Enums\MainDiagnosisSubject::Person ? __('admin.main_diagnoses.person') : ($main->leaders->count() > 1 ? __('admin.main_diagnoses.leaders') : __('admin.main_diagnoses.leader')) }}</p>
+                    <p class="flex flex-wrap gap-x-2">
+                        @foreach ($main->leaders as $leader)
+                            <x-admin.user-link :user="$leader" />@unless ($loop->last)<span aria-hidden="true">·</span>@endunless
+                        @endforeach
+                    </p>
                     @if ($main->hasPeers())
                         <p class="text-sm text-grey-700">{{ trans_choice('admin.main_diagnoses.preview_peers', $main->participants->where('role', \App\Enums\ParticipantRole::Peer)->whereNull('excluded_at')->count(), ['count' => $main->participants->where('role', \App\Enums\ParticipantRole::Peer)->whereNull('excluded_at')->count()]) }}</p>
                     @endif

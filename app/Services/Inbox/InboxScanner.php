@@ -59,7 +59,7 @@ class InboxScanner
 
         $mains = MainDiagnosis::query()
             ->whereNotIn('stage', [MainDiagnosisStage::Draft->value, MainDiagnosisStage::Published->value, MainDiagnosisStage::Closed->value])
-            ->with(['diagnosis.organization', 'leader', 'participants.user'])
+            ->with(['diagnosis.organization', 'leaders', 'participants.user'])
             ->get();
 
         foreach ($mains as $main) {
@@ -229,11 +229,24 @@ class InboxScanner
             return;
         }
 
-        $steps = $this->progress->forLeader($main, $main->leader);
+        $steps = $this->progress->forLeaders($main);
+        $leader = $main->leaders->first();
+
+        // Several leaders: each with their own count (17 · 17.2).
+        $text = count($steps) === 1
+            ? __('admin.inbox.rows.completion', ['name' => $leader->name, 'done' => $steps[$leader->id]->doneCount(), 'total' => $steps[$leader->id]->count()])
+            : __('admin.inbox.rows.completion_leaders', [
+                'names' => $main->leaderNames(),
+                'progress' => $main->leaders->map(fn ($each) => __('admin.inbox.rows.completion_leader', [
+                    'name' => $each->name,
+                    'done' => $steps[$each->id]->doneCount(),
+                    'total' => $steps[$each->id]->count(),
+                ]))->implode(', '),
+            ]);
 
         $this->inbox->open(
             InboxItemType::Completion,
-            __('admin.inbox.rows.completion', ['name' => $main->leader->name, 'done' => $steps->doneCount(), 'total' => $steps->count()]),
+            $text,
             diagnosis: $main->diagnosis,
             subject: $main,
             dedupeKey: 'completion:'.$main->id,

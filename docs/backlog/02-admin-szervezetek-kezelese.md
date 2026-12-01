@@ -70,7 +70,7 @@ A szervezet *Csapatok* fülén. Magánszemély típusnál ez a fül nem jelenik 
 - Lista oszlopai: név, leírás, felhasználók száma, csapatvezető(k).
 - Az új csapat és a szerkesztés saját oldalon nyílik, a lista nélkül. Fölötte a morzsa: „Csapatok › {csapat neve}”, új csapatnál „Csapatok › Új csapat”.
 - Mezők: név (kötelező, a szervezeten belül egyedi), leírás (opcionális), felhasználók (opcionális).
-- A csapat tagjai keretes listában állnak: név, e-mail, „csapat vezető” kapcsoló, × eltávolítás. Új tag a „Felhasználó hozzáadása” keresőből jön, név vagy e-mail alapján, a szervezet már felvett, nem inaktív felhasználói közül. Az időközben inaktívvá vált tag a csapatban marad, amíg ki nem veszik.
+- A csapat tagjai keretes listában állnak: név, e-mail, „csapat vezető” kapcsoló, × eltávolítás. Több tag is lehet csapat vezető: a csapat diagnózisának mindegyikük vezetője lesz (17 · 17.2). Új tag a „Felhasználó hozzáadása” keresőből jön, név vagy e-mail alapján, a szervezet már felvett, nem inaktív felhasználói közül. Az időközben inaktívvá vált tag a csapatban marad, amíg ki nem veszik.
 - Csapat törlése megerősítéssel. A felhasználók a szervezetben maradnak, csak a csapathoz rendelésük szűnik meg.
 
 ### 2.5 Felhasználók és meghívás

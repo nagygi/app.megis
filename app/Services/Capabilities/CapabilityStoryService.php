@@ -111,7 +111,7 @@ class CapabilityStoryService
 
         return [
             'total' => $sent->count(),
-            'peers' => $sent->where('user_id', '!=', $main->leader_id)->count(),
+            'peers' => $sent->whereNotIn('user_id', $main->leaderIds())->count(),
         ];
     }
 

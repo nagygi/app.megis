@@ -191,27 +191,33 @@
                             @endif
                         @endif
 
-                        {{-- Vezető --}}
-                        <div class="flex flex-col gap-3">
+                        {{-- Vezető(k): a team's can be several, a person's diagnosis has one (17 · 17.2, 17.7). --}}
+                        @php($isTeam = $subjectEnum === \App\Enums\MainDiagnosisSubject::Team)
+                        <div class="flex flex-col gap-3" id="a1-leaders">
                             <h3 class="flex items-center gap-1.5 font-semibold text-charcoal">
-                                {{ $subjectEnum === \App\Enums\MainDiagnosisSubject::Person ? __('admin.main_diagnoses.person') : __('admin.main_diagnoses.leader') }}
-                                <x-ui.info :text="__('admin.main_diagnoses.leader_info')" />
+                                {{ match (true) {
+                                    $subjectEnum === \App\Enums\MainDiagnosisSubject::Person => __('admin.main_diagnoses.person'),
+                                    $isTeam => __('admin.main_diagnoses.leaders'),
+                                    default => __('admin.main_diagnoses.leader'),
+                                } }}
+                                <x-ui.info :text="__($isTeam ? 'admin.main_diagnoses.leaders_info' : 'admin.main_diagnoses.leader_info')" />
                             </h3>
 
                             @if ($organization->isIndividual())
                                 <p>{{ $organization->users()->first()?->name }}</p>
-                            @elseif ($main)
+                            @elseif ($main && ! $isTeam)
+                                {{-- A person's diagnosis: the one leader is replaced with a confirmation. --}}
+                                @php($current = $main->leaders->first())
                                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                    <p>{{ $main->leader->name }} · {{ $main->leader->email }}</p>
+                                    <p>{{ $current?->name }} · {{ $current?->email }}</p>
                                     @if ($canEditSettings && ! $changingLeader)
                                         <x-ui.button tone="ghost" size="sm" wire:click="$set('changingLeader', true)">{{ __('admin.common.edit') }}</x-ui.button>
                                     @endif
                                 </div>
-                                {{-- A replaced leader gets no e-mail: A1 sends the invitation here (17 · 17.7). --}}
-                                @if ($leaderAwaitsInvitation)
+                                @if ($current && $leadersAwaitingInvitation->contains($current->id))
                                     <div class="flex flex-col items-start gap-2">
-                                        <p class="text-sm text-grey-700">{{ __('admin.main_diagnoses.leader_not_invited', ['name' => $main->leader->name]) }}</p>
-                                        <x-ui.button size="sm" icon="mail" wire:click="inviteLeader">{{ __('admin.main_diagnoses.invite_new_leader') }}</x-ui.button>
+                                        <p class="text-sm text-grey-700">{{ __('admin.main_diagnoses.leader_not_invited', ['name' => $current->name]) }}</p>
+                                        <x-ui.button size="sm" icon="mail" wire:click="inviteLeader({{ $current->id }})">{{ __('admin.main_diagnoses.invite_new_leader') }}</x-ui.button>
                                     </div>
                                 @endif
                                 @if ($canEditSettings && $changingLeader)
@@ -219,7 +225,7 @@
                                         <x-form.select name="replacementLeaderId" wire:model.live="replacementLeaderId" :label="__('admin.main_diagnoses.new_leader')" :help="__('admin.main_diagnoses.change_leader_help')">
                                             <option value="">{{ __('admin.diagnoses.user_select') }}</option>
                                             @foreach ($leaderOptions as $option)
-                                                @continue($option->id === $main->leader_id)
+                                                @continue($option->id === $current?->id)
                                                 <option value="{{ $option->id }}">{{ $option->name }} · {{ $option->email }}</option>
                                             @endforeach
                                         </x-form.select>
@@ -232,29 +238,86 @@
                                         <x-ui.notice tone="warning" role="status">{{ __('admin.main_diagnoses.leader_not_organization_leader') }}</x-ui.notice>
                                     @endif
                                 @endif
+                            @elseif (! $isTeam)
+                                <x-form.select name="leaderIds.0" wire:model.live="leaderIds.0" :label="__('admin.main_diagnoses.person')" required>
+                                    <option value="">{{ __('admin.diagnoses.user_select') }}</option>
+                                    @foreach ($leaderOptions as $option)
+                                        <option value="{{ $option->id }}">{{ $option->name }} · {{ $option->email }}</option>
+                                    @endforeach
+                                </x-form.select>
                             @else
-                                @if (! $newLeader || $subjectEnum !== \App\Enums\MainDiagnosisSubject::Team)
-                                    <x-form.select name="leader_id" wire:model.live="leader_id" :label="$subjectEnum === \App\Enums\MainDiagnosisSubject::Person ? __('admin.main_diagnoses.person') : __('admin.main_diagnoses.leader')" required>
-                                        <option value="">{{ __('admin.diagnoses.user_select') }}</option>
-                                        @foreach ($leaderOptions as $option)
-                                            <option value="{{ $option->id }}">{{ $option->name }} · {{ $option->email }}</option>
+                                {{-- A team: the leaders in a list, more from the organization or new. --}}
+                                @php($teamLeaders = $main ? $main->leaders : $selectedLeaders)
+                                @unless ($main)
+                                    <p class="text-sm text-grey-700">{{ __('admin.main_diagnoses.leaders_help') }}</p>
+                                @endunless
+                                @if ($teamLeaders->isNotEmpty())
+                                    <ul class="divide-y divide-grey-200 rounded-card border border-grey-250">
+                                        @foreach ($teamLeaders as $teamLeader)
+                                            <li wire:key="a1-leader-{{ $teamLeader->id }}" class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-4">
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="font-semibold text-charcoal">{{ $teamLeader->name }}</span>
+                                                    @if ($teamLeader->name !== $teamLeader->email)
+                                                        <span class="text-sm break-all text-grey-700">· {{ $teamLeader->email }}</span>
+                                                    @endif
+                                                </span>
+                                                @if ($main && $leadersAwaitingInvitation->contains($teamLeader->id))
+                                                    <span class="text-sm text-grey-700">{{ __('admin.main_diagnoses.leader_not_invited', ['name' => $teamLeader->name]) }}</span>
+                                                    <x-ui.button size="sm" icon="mail" wire:click="inviteLeader({{ $teamLeader->id }})">{{ __('admin.main_diagnoses.invite_leader') }}</x-ui.button>
+                                                @endif
+                                                @if (! $main || ($canEditSettings && $teamLeaders->count() > 1))
+                                                    <x-ui.icon-button
+                                                        icon="close"
+                                                        :label="__('admin.main_diagnoses.remove_leader', ['name' => $teamLeader->name])"
+                                                        wire:click="removeLeader({{ $teamLeader->id }})"
+                                                        :wire:confirm="$main ? __('admin.main_diagnoses.remove_leader_confirm', ['name' => $teamLeader->name]) : null"
+                                                    />
+                                                @endif
+                                            </li>
                                         @endforeach
-                                    </x-form.select>
-                                @else
-                                    <div class="grid gap-4 sm:grid-cols-2">
-                                        <x-form.input name="leader_last_name" wire:model="leader_last_name" :label="__('admin.members.last_name')" required />
-                                        <x-form.input name="leader_first_name" wire:model="leader_first_name" :label="__('admin.members.first_name')" required />
-                                    </div>
-                                    <x-form.input name="leader_email" type="email" wire:model="leader_email" :label="__('admin.members.email')" :help="__('admin.main_diagnoses.new_leader_help')" required />
+                                    </ul>
                                 @endif
-                                @if ($leaderNotOrganizationLeader)
-                                    <x-ui.notice tone="warning" role="status">{{ __('admin.main_diagnoses.leader_not_organization_leader') }}</x-ui.notice>
+
+                                @unless ($main)
+                                    @foreach ($newLeaders as $index => $newLeaderRow)
+                                        <div wire:key="a1-new-leader-{{ $index }}" class="flex flex-col gap-4 rounded-field bg-grey-100 p-4">
+                                            <p class="text-sm font-medium text-charcoal">{{ __('admin.main_diagnoses.new_leader_row') }}</p>
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <x-form.input :name="'newLeaders.'.$index.'.last_name'" wire:model.blur="newLeaders.{{ $index }}.last_name" :label="__('admin.members.last_name')" required />
+                                                <x-form.input :name="'newLeaders.'.$index.'.first_name'" wire:model.blur="newLeaders.{{ $index }}.first_name" :label="__('admin.members.first_name')" required />
+                                            </div>
+                                            <x-form.input :name="'newLeaders.'.$index.'.email'" type="email" wire:model.blur="newLeaders.{{ $index }}.email" :label="__('admin.members.email')" :help="__('admin.main_diagnoses.new_leader_help')" required />
+                                            <x-ui.button tone="ghost" size="sm" class="-ml-1.5 self-start" wire:click="removeNewLeader({{ $index }})">{{ __('admin.main_diagnoses.remove_new_leader') }}</x-ui.button>
+                                        </div>
+                                    @endforeach
+                                    @error('leaderIds.0')
+                                        <x-ui.notice tone="error">{{ $message }}</x-ui.notice>
+                                    @enderror
+                                    @error('newLeaders')
+                                        <x-ui.notice tone="error">{{ $message }}</x-ui.notice>
+                                    @enderror
+                                @endunless
+
+                                @if (! $main || $canEditSettings)
+                                    <x-admin.member-search
+                                        id="a1-leader"
+                                        :label="__('admin.main_diagnoses.add_leader_search')"
+                                        :help="$main ? __('admin.main_diagnoses.change_leader_help') : null"
+                                        :candidates="$leaderCandidates"
+                                        :has-candidates="$hasLeaderCandidates"
+                                        :no-candidates="__('admin.main_diagnoses.no_leader_candidates')"
+                                        model="leaderSearch"
+                                        add="addLeader"
+                                        add-first="addFirstLeader"
+                                    />
                                 @endif
-                                @if ($subjectEnum === \App\Enums\MainDiagnosisSubject::Team)
-                                    <x-ui.button tone="ghost" size="sm" :icon="$newLeader ? null : 'plus'" class="-ml-1.5 self-start" wire:click="$toggle('newLeader')">
-                                        {{ $newLeader ? __('admin.main_diagnoses.pick_leader') : __('admin.main_diagnoses.add_leader') }}
-                                    </x-ui.button>
-                                @endif
+                                @unless ($main)
+                                    <x-ui.button tone="ghost" size="sm" icon="plus" class="-ml-1.5 self-start" wire:click="addNewLeader">{{ __('admin.main_diagnoses.add_leader') }}</x-ui.button>
+                                @endunless
+
+                                @foreach ($nonOrganizationLeaderNames as $name)
+                                    <x-ui.notice tone="warning" role="status">{{ __('admin.main_diagnoses.leader_not_organization_leader_named', ['name' => $name]) }}</x-ui.notice>
+                                @endforeach
                             @endif
                         </div>
                     </div>

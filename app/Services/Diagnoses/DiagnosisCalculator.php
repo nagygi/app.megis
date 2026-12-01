@@ -825,6 +825,7 @@ class DiagnosisCalculator
     {
         $leader = [];
         $peers = [];
+        $leaderIds = $main->leaderIds();
 
         foreach ($experienceDiagnoses as $experienceDiagnosis) {
             $row = $rowOf($experienceDiagnosis);
@@ -833,7 +834,8 @@ class DiagnosisCalculator
                 continue;
             }
 
-            if ($experienceDiagnosis->user_id === $main->leader_id) {
+            // Several leaders: each counts as one person, their mean is the leader's number (17 · 17.2).
+            if (in_array($experienceDiagnosis->user_id, $leaderIds, true)) {
                 $leader[] = (float) $row->experience;
             } else {
                 $peers[] = (float) $row->experience;
@@ -846,6 +848,7 @@ class DiagnosisCalculator
             'value' => ScoreMath::mean($all),
             'stats' => [
                 'leader' => ScoreMath::round1(ScoreMath::mean($leader)),
+                'leader_count' => count($leader),
                 'peers' => ScoreMath::round1(ScoreMath::mean($peers)),
                 'peer_count' => count($peers),
             ],
@@ -859,8 +862,9 @@ class DiagnosisCalculator
     private function experienceOf(Collection $experiences, string $key, MainDiagnosis $main): array
     {
         $answered = $experiences->filter(fn (OccasionExperience $answer) => ScoreMath::numericAnswers([$answer->answers[$key] ?? null]) !== []);
-        $leader = ScoreMath::numericAnswers($answered->where('user_id', $main->leader_id)->map(fn (OccasionExperience $answer) => $answer->answers[$key]));
-        $peerAnswers = $answered->where('user_id', '!=', $main->leader_id);
+        $leaderIds = $main->leaderIds();
+        $leader = ScoreMath::numericAnswers($answered->whereIn('user_id', $leaderIds)->map(fn (OccasionExperience $answer) => $answer->answers[$key]));
+        $peerAnswers = $answered->whereNotIn('user_id', $leaderIds);
         $peers = ScoreMath::numericAnswers($peerAnswers->map(fn (OccasionExperience $answer) => $answer->answers[$key]));
 
         return [
@@ -999,7 +1003,7 @@ class DiagnosisCalculator
     {
         return match (true) {
             $userId === null => 'external',
-            $userId === $main->leader_id => 'leader',
+            in_array($userId, $main->leaderIds(), true) => 'leader',
             $main->participants()->where('user_id', $userId)->where('role', ParticipantRole::Peer)->exists() => 'peer',
             default => 'external',
         };
@@ -1023,7 +1027,7 @@ class DiagnosisCalculator
             ->first()
             ?->loadMissing(['value', 'process', 'area']);
 
-        $peersAnswered = $this->experienceDiagnoses($main)->where('user_id', '!=', $main->leader_id)->count();
+        $peersAnswered = $this->experienceDiagnoses($main)->whereNotIn('user_id', $main->leaderIds())->count();
 
         $main->forceFill([
             'calculation' => [

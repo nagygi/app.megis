@@ -34,13 +34,15 @@ Egy lap, a prototípus A1-e szerint:
   - „Felhasználó hozzáadása a csapathoz”: kereső név vagy e-mail alapján, a szervezet nem inaktív, még nem tag felhasználói közül;
   - „+ Új felhasználó”: vezetéknév, keresztnév (opcionális), e-mail. A 02 szabályai szerint kerül a szervezetbe: munkatárs címkével, „Felvéve” állapotban, e-mail nélkül. A létszám limit itt is számít;
   - mentéskor kerülnek a csapatba, és a csapat oldalán is ott lesznek. A Társak között alapból bepipálva állnak; a társ-meghívót az indulásnál kapják (25).
-- **Vezető** (kötelező):
-  - csapatnál a szervezet egy felhasználója, vagy új (név, e-mail), a 02 meghívási szabályaival; a csapatnál „csapat vezető” címkét kap (02 · 2.6);
-  - csapatnál alapból a szervezet „szervezet vezetője” címkéjű felhasználója. Ha más lesz a vezető, kis figyelmeztetés jelzi, hogy a szervezet értékeit és a márkád alapját csak olvassa (17.3);
+- **Vezető(k)** (legalább egy kötelező):
+  - csapatnál **több egyenrangú vezető** is lehet (például két társalapító). A „Vezetők” listába a szervezet felhasználói közül kereséssel, vagy új felhasználóként (név, e-mail, a 02 meghívási szabályaival) lehet felvenni. Mindegyikük „csapat vezető” címkét kap a csapatnál (02 · 2.6);
+  - csapatnál alapból a kiválasztott csapat „csapat vezető” címkéjű, nem inaktív tagjai; ha ilyen nincs, a szervezet „szervezet vezetője” címkéjű felhasználója. Akinek nincs „szervezet vezetője” címkéje, annál kis figyelmeztetés jelzi a nevével, hogy a szervezet értékeit és a márkád alapját csak olvassa (17.3);
+  - minden vezető megkapja a vezetői meghívót, a saját lépéseit tölti ki (a saját értékeit külön-külön), és mindegyikük látja a kezdőlapot és a riportot (26, 27). A diagnózist bármelyikük elindíthatja, ha minden vezető végzett (23 · 23.4);
+  - a szervezet értékeiben és a márkád alapjában a „szervezet vezetője” címkés vezetők közösen döntenek (08);
   - magánszemélynél a szervezet egyetlen felhasználója, nem választható;
-  - egy embernél maga a diagnosztizált felhasználó.
+  - egy embernél maga a diagnosztizált felhasználó, egyetlen vezető.
 - **Társak** (csak Teljes, csak csapat):
-  - a csapat felhasználói a vezetőn kívül, címkétől függetlenül (munkatárs, partner);
+  - a csapat felhasználói a vezetőkön kívül, címkétől függetlenül (munkatárs, partner);
   - csapathoz embert csak az admin rendel (02, vagy itt, a Csapattagoknál), a vezető nem hív meg senkit ([NM-16](../backlog_nem_MVP/NM-16-tarsak-meghivasa-vezetotol.md));
   - az A1 listázza őket, és egyenként kivehető, ki ne legyen társ;
   - aki a futás alatt kerül a csapatba, az olvasat indításáig automatikusan társ lesz;
@@ -54,7 +56,7 @@ Egy lap, a prototípus A1-e szerint:
 - **Hozzáférés:** „A társak idézetei a vezetőnek, szereppel és dátummal, név nélkül” kapcsoló, alapból bekapcsolva. Kikapcsolva a társak idézetei a riport egyik lapján sem jelennek meg; bekapcsolva csak annak a társnak az idézetei, aki ehhez hozzájárult (25 · 25.2, 31 · 31.6).
 - **Élő előnézet** jobbra: amit a vezető az első belépéskor lát (V1), a 17.3 szerint szűkülő lépésekkel.
 - **Gombok:**
-  - „Meghívó küldése” (elsődleges): a vezető e-mailt kap, a szakasz „Meghívva” lesz. Ez az 1. kapu: a vezető meghívója csak innen megy ki.
+  - „Meghívó küldése” (elsődleges): minden vezető e-mailt kap, a szakasz „Meghívva” lesz. Ez az 1. kapu: a vezetők meghívója csak innen megy ki.
   - „Mentés vázlatként”: e-mail nem megy ki.
 
 ### 17.3 Lépések termék és alany szerint
@@ -122,7 +124,10 @@ Szabályok:
 ### 17.7 Módosítás a meghívó után
 
 - Az olvasat indításáig módosítható az időablak, a társak listája és az idézetek láthatósága.
-- A vezető megerősítéssel cserélhető, a vezető melletti „Szerkesztem” gombbal:
+- Csapatnál a vezetők listája módosítható:
+  - „Vezető hozzáadása”: a szervezet egy felhasználója vezető lesz, és ha társ volt, már nem az. Nem kap automatikusan e-mailt: a neve mellett „Meghívót küldök neki” gomb küldi el a meghívót;
+  - × a vezető mellett, megerősítéssel: a kivett vezető kitöltése megmarad, és ha a csapat tagja, társ lesz (futás közben azonnal társ-meghívót kap). Legalább egy vezetőnek maradnia kell.
+- Egy embernél a vezető (a diagnosztizált felhasználó) megerősítéssel cserélhető, a neve melletti „Szerkesztem” gombbal:
   - a régi vezető kitöltése megmarad;
   - az új vezető nem kap automatikusan e-mailt. A meghívót a csere után az „Elküldöm a meghívót az új vezetőnek” gomb küldi el;
   - ha az új vezető nem „szervezet vezetője”, ugyanaz a figyelmeztetés jelenik meg, mint az indításnál.
@@ -137,6 +142,7 @@ Szabályok:
 
 - **Vezető, új felhasználó:** „{Admin} elindította a {Csapat} diagnózisát a mégis-ben, és téged kért meg, hogy vezesd. Kb. {perc} perc, {kezdés}-ig. [Kezdjük]” A link a regisztrációra visz (14).
 - **Vezető, meglévő felhasználó:** „Elindult a {Csapat} diagnózisa a mégis-ben. Kb. {perc} perc, {kezdés}-ig. [Kezdjük]”
+- Több vezetőnél mindegyikük külön levelet kap. A társaknak szóló szövegekben a vezetők neve „és”-sel összefűzve áll („Kiss Anna és Nagy Béla kíváncsi, hogyan látod te”).
 
 ## Nincs benne
 
@@ -146,4 +152,4 @@ Szabályok:
 - Csatornák (V7) és Snapshot · Külső: egyeztetés alatt.
 - Képesség, Bridge to Purpose, átbeszélés (A6): [NM-15](../backlog_nem_MVP/NM-15-kepesseg-es-bridge.md).
 - A Coach és a Coach-kapcsoló az A1-ben: [NM-18](../backlog_nem_MVP/NM-18-coach.md).
-- Több vezető egy csapatban.
+- Értesítő e-mail a többi vezetőnek, ha valaki módosítja a szervezet értékeit: a felületen látszik („Jóváhagyásra vár”).

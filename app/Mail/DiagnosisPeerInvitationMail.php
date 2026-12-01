@@ -58,7 +58,7 @@ class DiagnosisPeerInvitationMail extends Mailable implements ShouldQueue
         $organization = $this->main->diagnosis->organization;
 
         return app(InvitationTexts::class)->render($organization, InvitationMail::DiagnosisPeer, $field, [
-            'vezető' => $this->main->leader->name,
+            'vezető' => $this->main->leaderNames(),
             'alany' => $this->main->subjectName(),
             'perc' => $this->main->peerMinutes(),
             'szervezet' => $organization->name,

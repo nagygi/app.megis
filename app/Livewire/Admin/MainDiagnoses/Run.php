@@ -56,17 +56,20 @@ class Run extends Component
         $this->diagnosis = $diagnosis;
         $this->publishesOn = $diagnosis->main->publishes_on->toDateString();
         $this->conversation['admin_id'] = (string) auth('admin')->id();
-        $this->conversation['with_user_id'] = (string) $diagnosis->main->leader_id;
+        $this->conversation['with_user_id'] = (string) $diagnosis->main->leaders->first()?->id;
     }
 
     /**
-     * One button to the leader who has not finished filling in (19 · 19.4).
+     * One button to each leader who has not finished filling in (19 · 19.4).
      */
-    public function remindLeader(DiagnosisRunService $run): void
+    public function remindLeader(DiagnosisRunService $run, ?int $userId = null): void
     {
         $this->authorizeRun();
+        $main = $this->main();
+        $leader = $userId === null ? null : $main->leaders->firstWhere('id', $userId);
+        abort_if($userId !== null && $leader === null, 404);
 
-        $run->remindLeader($this->main(), $this->admin())
+        $run->remindLeader($main, $this->admin(), $leader)
             ? session()->flash('status', __('admin.run.reminded_leader'))
             : session()->flash('error', __('admin.run.reminder_limit'));
     }
@@ -215,7 +218,7 @@ class Run extends Component
 
     public function render(DiagnosisRunService $run, StepProgress $progress, ThresholdPolicy $threshold): View
     {
-        $main = $this->main()->load(['leader', 'participants.user', 'conversations.admin', 'conversations.withUser']);
+        $main = $this->main()->load(['leaders', 'participants.user', 'conversations.admin', 'conversations.withUser']);
         $organization = $this->diagnosis->organization;
         $peers = $main->participants
             ->filter(fn (MainDiagnosisParticipant $participant) => $participant->role === ParticipantRole::Peer && $participant->excluded_at === null)
@@ -237,8 +240,13 @@ class Run extends Component
 
         return view('livewire.admin.main-diagnoses.run', [
             'main' => $main,
-            'leaderSteps' => $progress->forLeader($main, $main->leader),
-            'leaderSituations' => $materials->where('user_id', $main->leader_id)->where('is_situation', true)->count(),
+            // Each leader's card (17 · 17.2, 19 · 19.3).
+            'leaderCards' => $main->leaders->map(fn (User $leader) => [
+                'user' => $leader,
+                'steps' => $progress->forLeader($main, $leader),
+                'situations' => $materials->where('user_id', $leader->id)->where('is_situation', true)->count(),
+                'canRemind' => $run->leaderNeedsReminder($main, $leader) && $run->canRemind($main, $leader),
+            ]),
             'peerStates' => $peerStates,
             'peerCounts' => collect(['invited', 'opened', 'answered', 'withdrawn'])->mapWithKeys(fn (string $state) => [
                 $state => match ($state) {
@@ -269,7 +277,6 @@ class Run extends Component
             'thresholdOverridable' => $run->thresholdOverridable($main),
             'thresholdMet' => $threshold->isMet($main),
             'thresholdOverrider' => $main->threshold_overridden_by ? User::query()->find($main->threshold_overridden_by) : null,
-            'canRemindLeader' => $run->leaderNeedsReminder($main) && $run->canRemind($main, $main->leader),
             'peersToRemind' => $run->peersToRemind($main)->count(),
             'processingCount' => $run->processingCount($main),
             'admins' => User::query()->admins()->orderBy('last_name')->orderBy('first_name')->get(),

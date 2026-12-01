@@ -19,7 +19,7 @@
         <dl class="grid grid-cols-[6rem_1fr] gap-0.5 text-sm leading-relaxed">
             <dt class="px-0 py-2 font-semibold text-green">{{ __('appendix.who') }}</dt>
             <dd class="bg-white px-3 py-2">{{ $report['meta']['has_peers']
-                ? __('appendix.who_text', ['leader' => $appendix['who']['leader'], 'subject' => $appendix['who']['subject'], 'peers' => $appendix['who']['peers'], 'answered' => $appendix['who']['answered']])
+                ? __('appendix.who_text', ['leader' => $appendix['who']['leader'], 'subject' => $appendix['who']['subject'], 'leaders' => $appendix['who']['leaders'] ?? 1, 'peers' => $appendix['who']['peers'], 'answered' => $appendix['who']['answered']])
                 : __('appendix.who_alone', ['leader' => $appendix['who']['leader']]) }}</dd>
             <dt class="py-2 font-semibold text-green">{{ __('appendix.from') }}</dt>
             <dd class="bg-white px-3 py-2">

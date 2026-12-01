@@ -21,11 +21,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A 04 diagnosis with what it needs to run (17): subject, product snapshot,
- * leader, peers, time window and stage. The diagnoses made while it runs are
+ * leaders, peers, time window and stage. A team's diagnosis can have several
+ * equal leaders (17 · 17.2); the others have one. The diagnoses made while it runs are
  * its subdiagnoses (17 · 17.4).
  */
 #[Fillable([
-    'diagnosis_id', 'subject', 'product_id', 'product_key', 'product_name', 'leader_id', 'stage',
+    'diagnosis_id', 'subject', 'product_id', 'product_key', 'product_name', 'stage',
     'starts_on', 'publishes_on', 'show_peer_quotes', 'value_set_version_id',
     'threshold_overridden_at', 'threshold_overridden_by', 'threshold_snoozed_until', 'calculation', 'calculated_at',
     'biggest_gap_row_id', 'biggest_gap_approved_at', 'biggest_gap_approved_by',
@@ -68,14 +69,6 @@ class MainDiagnosis extends Model
     }
 
     /**
-     * @return BelongsTo<User, $this>
-     */
-    public function leader(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'leader_id');
-    }
-
-    /**
      * @return BelongsTo<Product, $this>
      */
     public function product(): BelongsTo
@@ -97,6 +90,35 @@ class MainDiagnosis extends Model
     public function participants(): HasMany
     {
         return $this->hasMany(MainDiagnosisParticipant::class);
+    }
+
+    /**
+     * The current leaders, in the order A1 added them (17 · 17.2).
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function leaders(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'main_diagnosis_participants')
+            ->wherePivot('role', ParticipantRole::Leader->value)
+            ->wherePivotNull('replaced_at')
+            ->wherePivotNull('excluded_at')
+            ->withPivot('id', 'invited_at', 'opened_at')
+            ->orderByPivot('id');
+    }
+
+    /**
+     * The participant rows of the current leaders.
+     *
+     * @return HasMany<MainDiagnosisParticipant, $this>
+     */
+    public function leaderParticipants(): HasMany
+    {
+        return $this->participants()
+            ->where('role', ParticipantRole::Leader)
+            ->whereNull('replaced_at')
+            ->whereNull('excluded_at')
+            ->orderBy('id');
     }
 
     /**
@@ -326,14 +348,33 @@ class MainDiagnosis extends Model
     }
 
     /**
-     * The participant row of the current leader.
+     * The ids of the current leaders.
+     *
+     * @return list<int>
      */
-    public function leaderParticipant(): ?MainDiagnosisParticipant
+    public function leaderIds(): array
     {
-        return $this->participants
-            ->first(fn (MainDiagnosisParticipant $participant) => $participant->role === ParticipantRole::Leader
-                && $participant->user_id === $this->leader_id
-                && $participant->replaced_at === null);
+        return $this->loadMissing('leaders')->leaders->pluck('id')->all();
+    }
+
+    /**
+     * "Kiss Anna és Nagy Béla" in the texts that name the leaders (25 · 25.2).
+     */
+    public function leaderNames(): string
+    {
+        return self::joinNames($this->loadMissing('leaders')->leaders->pluck('name')->all());
+    }
+
+    /**
+     * Names joined the Hungarian way: "Anna", "Anna és Béla", "Anna, Béla és Cili".
+     *
+     * @param  list<string>  $names
+     */
+    public static function joinNames(array $names): string
+    {
+        $last = array_pop($names);
+
+        return $names === [] ? (string) $last : implode(', ', $names).' és '.$last;
     }
 
     public function participantFor(User $user, ParticipantRole $role): ?MainDiagnosisParticipant
@@ -348,7 +389,7 @@ class MainDiagnosis extends Model
 
     public function isLeader(User $user): bool
     {
-        return $this->leader_id === $user->id;
+        return in_array($user->id, $this->leaderIds(), true);
     }
 
     /**

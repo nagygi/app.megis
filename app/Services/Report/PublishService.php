@@ -203,21 +203,23 @@ class PublishService
     }
 
     /**
-     * The leader's e-mail and the peers' Útravaló (21 · E-mailek).
+     * The leaders' e-mail and the peers' Útravaló (21 · E-mailek).
      */
     private function notify(MainDiagnosis $main): void
     {
         $diagnosis = $main->diagnosis;
         $organization = $diagnosis->organization;
 
-        Mail::to($main->leader)->send(new DiagnosisNoticeMail(
-            __('mail.diagnosis_published.leader_subject', ['subject' => $main->subjectName()]),
-            __('mail.diagnosis_published.leader_body', ['subject' => $main->subjectName()]),
-            __('mail.diagnosis_published.leader_action'),
-            route('client.report.show', [$organization, $diagnosis]),
-            filled(config('megis.booking_url')) ? __('mail.diagnosis_published.booking_action') : null,
-            config('megis.booking_url'),
-        ));
+        foreach ($main->leaders as $leader) {
+            Mail::to($leader)->send(new DiagnosisNoticeMail(
+                __('mail.diagnosis_published.leader_subject', ['subject' => $main->subjectName()]),
+                __('mail.diagnosis_published.leader_body', ['subject' => $main->subjectName()]),
+                __('mail.diagnosis_published.leader_action'),
+                route('client.report.show', [$organization, $diagnosis]),
+                filled(config('megis.booking_url')) ? __('mail.diagnosis_published.booking_action') : null,
+                config('megis.booking_url'),
+            ));
+        }
 
         foreach ($this->takeaways->recipients($main) as $peer) {
             Mail::to($peer)->send(new DiagnosisNoticeMail(

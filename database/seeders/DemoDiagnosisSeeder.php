@@ -154,7 +154,7 @@ class DemoDiagnosisSeeder extends Seeder
             'organization_id' => $organization->id,
             'subject' => MainDiagnosisSubject::Team->value,
             'team_id' => $team->id,
-            'leader_id' => $leader->id,
+            'leader_ids' => [$leader->id],
             'starts_on' => today()->toDateString(),
             'publishes_on' => today()->addWeeks(4)->toDateString(),
             'show_peer_quotes' => true,

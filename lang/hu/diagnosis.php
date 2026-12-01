@@ -170,9 +170,15 @@ return [
         'actor' => [
             'you' => 'Te',
             'peers' => 'A társak',
-            'leader' => 'A vezető',
+            'leader' => '{1} A vezető|[2,*] A vezetők',
+            'co_leaders' => 'A többi vezető',
             'megis' => 'A mégis',
         ],
+        // A team's diagnosis with several leaders: it starts once every one of them is done (23 · 23.4).
+        'waiting_for' => 'Még várunk: :names. Az indítás akkor lesz elérhető, ha minden vezető végzett.',
+        'waiting_leader' => '{1} :name · még :count lépés|[2,*] :name · még :count lépés',
+        'co_leaders_sees' => 'ugyanazt a riportot, mint te; a vezetők számai átlagolva szerepelnek benne',
+        'co_leaders_not' => 'az idézeteidet',
         // The peer's own version (31 · 31.5).
         'peer' => [
             'you_sees' => 'a saját válaszaid, a saját nézeted, az Útravaló',
@@ -322,7 +328,8 @@ return [
         'values_lead' => 'Arra vagyunk kíváncsiak, hogyan látod a(z) :organization alábbi értékeinek megvalósulását a mindennapi működésetekben. Értékeld őket 1-től 6-ig: az 1 a nagyon nem, a 6 a nagyon igen. Ha valamit nem tudsz megítélni, válaszd a „Nem tudom” lehetőséget.',
         'values_lead_individual' => 'Arra vagyunk kíváncsiak, hogyan látod az alábbi értékeid megvalósulását a mindennapi működésedben. Értékeld őket 1-től 6-ig: az 1 a nagyon nem, a 6 a nagyon igen. Ha valamit nem tudsz megítélni, válaszd a „Nem tudom” lehetőséget.',
         // The same promise as the consent (consent.answers): never "anonim", the mégis sees the names.
-        'peer_visibility' => 'A vezetőd nem látja az egyéni válaszaidat, csak az összesített képet, legalább :count kitöltőnél.',
+        // :leaders picks the form: one leader or several (17 · 17.2).
+        'peer_visibility' => '{1} A vezetőd nem látja az egyéni válaszaidat, csak az összesített képet, legalább :count kitöltőnél.|[2,*] A vezetőid nem látják az egyéni válaszaidat, csak az összesített képet, legalább :count kitöltőnél.',
         'brand_lead' => 'Most arra vagyunk kíváncsiak, hogyan látod a szervezeted alappilléreinek megvalósulását a mindennapokban.',
         'brand_lead_individual' => 'Most arra vagyunk kíváncsiak, hogyan látod a márkád alappilléreinek megvalósulását a mindennapokban.',
         'given_by' => 'Ezeket a meghatározásokat :name adta meg.',

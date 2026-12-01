@@ -53,7 +53,8 @@ class ReportPreviewController extends Controller
             $row,
             $url,
             $main === null ? null : $url('home'),
-            $main?->leader_id,
+            // Several leaders see the same report but their own quotes; the preview is the first one's (17 · 17.2).
+            $main?->leaders->first()?->id,
             $request->query('nezet'),
             preview: true,
         );
@@ -87,9 +88,10 @@ class ReportPreviewController extends Controller
      */
     private function home(Diagnosis $diagnosis, MainDiagnosis $main, array $report, Closure $url, ReportService $reports): View
     {
-        $others = $main->leader === null
+        $leader = $main->leaders->first();
+        $others = $leader === null
             ? collect()
-            : $reports->reportsFor($main->leader, $diagnosis->organization)->reject(fn (MainDiagnosis $other) => $other->is($main));
+            : $reports->reportsFor($leader, $diagnosis->organization)->reject(fn (MainDiagnosis $other) => $other->is($main));
 
         return view('client.report.home', [
             'main' => $main,

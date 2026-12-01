@@ -38,6 +38,39 @@ class StepProgress
     }
 
     /**
+     * Each current leader's steps, by user id (17 · 17.2).
+     *
+     * @return array<int, StepList>
+     */
+    public function forLeaders(MainDiagnosis $main): array
+    {
+        return $main->leaders->mapWithKeys(fn (User $leader) => [$leader->id => $this->forLeader($main, $leader)])->all();
+    }
+
+    /**
+     * The leaders who still have steps before "Indul a diagnózis", with how
+     * many; every leader is done before it runs (23 · 23.4).
+     *
+     * @return list<array{user: User, name: string, missing: int}>
+     */
+    public function unfinishedLeaders(MainDiagnosis $main): array
+    {
+        $waiting = [];
+
+        foreach ($main->leaders as $leader) {
+            $missing = collect($this->forLeader($main, $leader)->steps)
+                ->filter(fn (StepState $state) => ! $state->done && $state->step !== DiagnosisStep::Visibility)
+                ->count();
+
+            if ($missing > 0) {
+                $waiting[] = ['user' => $leader, 'name' => $leader->name, 'missing' => $missing];
+            }
+        }
+
+        return $waiting;
+    }
+
+    /**
      * T2: own values and experience now; adding situations while it runs (25 · 25.3).
      */
     public function forPeer(MainDiagnosis $main, User $user): StepList

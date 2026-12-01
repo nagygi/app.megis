@@ -56,7 +56,7 @@ class HomePreview
                 'peerSteps' => $this->progress->forPeer($main, $user),
                 'team' => $main->diagnosis->team?->name,
                 'members' => [],
-                'leaderName' => $main->leader?->name,
+                'leaderName' => $main->leaderNames() ?: null,
                 'subject' => $main->subjectName(),
             ];
         }
@@ -119,7 +119,7 @@ class HomePreview
             ->when($user !== null, fn ($query) => $query->withParticipant($user, $role))
             ->inStages(MainDiagnosisStage::Draft, MainDiagnosisStage::Invited, MainDiagnosisStage::Filling)
             ->whereHas('diagnosis', fn ($query) => $query->where('organization_id', $organization->id))
-            ->with('diagnosis.team', 'diagnosis.organization', 'leader')
+            ->with('diagnosis.team', 'diagnosis.organization', 'leaders')
             ->latest('id')
             ->first();
     }

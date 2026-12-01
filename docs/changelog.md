@@ -2,6 +2,24 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
+## 1.124 · – · 2026-12-01
+
+Egy csapatdiagnózisnak több egyenrangú vezetője lehet, például két társalapítónak (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése).
+
+- **Eddig:** a csapatnál több „csapat vezető” is bekapcsolható volt, de a diagnózis csak egy vezetőt ismert. A többi vezető társként töltött ki, és nem látta a riportot.
+- **Most:**
+  - **A1:** csapatnál a „Vezető” helyén **Vezetők** lista áll. Alapból a csapat „csapat vezető” címkés tagjai kerülnek bele; ha ilyen nincs, a szervezet vezetője. Kereséssel a szervezet felhasználói, „+ Új felhasználó”-val új ember vehető fel. Mindegyikük „csapat vezető” címkét kap a csapatban. A „csak olvassa a szervezet értékeit” figyelmeztetés név szerint jelenik meg.
+  - **Meghívó:** a „Meghívó küldése” minden vezetőnek külön vezetői meghívót küld.
+  - **Módosítás az olvasatig:** csapatnál vezető vehető fel e-mail nélkül; a neve mellett a „Meghívót küldök neki” gomb küldi a meghívót. Vezető ki is vehető (×, megerősítéssel): a kitöltése megmarad, és ha csapattag, társ lesz. Legalább egy vezetőnek maradnia kell. Egy embernél marad a „Szerkesztem” csere.
+  - **Kitöltés:** mindegyik vezető a saját lépéseit tölti ki, a saját értékeit külön. A V9-et bármelyikük megnyomhatja, de csak ha minden vezető végzett. Addig a lap kiírja, kire várunk („Még várunk: Nagy Béla”), és megjelenik „A többi vezető” sor is.
+  - **Futás fül:** vezetőnként egy kártya, saját emlékeztető-gombbal. Az emlékeztető, a küszöb-levél, az időablak-értesítő és a publikálási levél minden vezetőnek megy. A Beérkező „Kitöltés” sora vezetőnként mutatja a lépéseket, a diagnózis-kártya a leglassabb vezetőét.
+  - **Riport:** minden vezető látja. A „vezető” szám a vezetők átlaga, mindenki egy embernek számít; a társ-küszöbbe (3) csak a társak számítanak. A vezetők idézetei egymásnak nem látszanak. A Melléklet: „Anna és Béla és a(z) Sales · 2 vezető · 4 társ”. Az admin előnézete az első vezető nézete.
+  - **Társak szövegei:** a vezetők neve „és”-sel összefűzve áll („Kiss Anna és Nagy Béla kíváncsi, hogyan látod te”); a „vezetőd” több vezetőnél „vezetőid”.
+- **Migráció:** `2026_12_01_104451_move_main_diagnosis_leaders_to_participants`. A vezetők a résztvevő-sorokból jönnek, a `main_diagnoses.leader_id` oszlop megszűnik. Ha egy fő diagnózisnak hiányzott a vezető-sora, előbb pótolja az oszlopból.
+- **Meglévő adat:** minden futó és lezárt diagnózisnak egy vezetője marad, nem változik semmi. A régi riport-pillanatképek Melléklete „1 vezető”-t ír.
+- A szervezet értékeinek közös jóváhagyása a következő verzióban jön.
+- Jegyszöveg(ek): 02 · 2.4, 17 · 17.2, 17.7, 19 · 19.3, 23 · 23.4, 27 · 27.1, 28 · 28.2.
+
 ## 1.123 · af2d6fd · 2026-12-01
 
 Diagnózis indítása (A1): a csapatba itt is fel lehet venni embert, a szervezet felhasználói közül vagy új felhasználóként (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése).

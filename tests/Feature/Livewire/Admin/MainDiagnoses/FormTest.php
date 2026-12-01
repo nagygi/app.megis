@@ -28,7 +28,7 @@ it('starts a team diagnosis on A1 and sends the leader invitation', function () 
         ->set('organization_id', $setup['organization']->id)
         ->assertSet('contact_admin_id', $setup['admin']->id)
         ->set('team_id', $setup['team']->id)
-        ->set('leader_id', $setup['leader']->id)
+        ->set('leaderIds', [$setup['leader']->id])
         ->assertSet('peers', [$setup['peers'][0]->id => true, $setup['peers'][1]->id => true])
         ->set('peers.'.$setup['peers'][1]->id, false)
         ->set('starts_on', today()->addWeek()->toDateString())
@@ -123,7 +123,7 @@ it('warns on A1 that below three peers there will be no team average and gap', f
     $component = Livewire::test(Form::class)
         ->set('organization_id', $setup['organization']->id)
         ->set('team_id', $setup['team']->id)
-        ->set('leader_id', $setup['leader']->id);
+        ->set('leaderIds', [$setup['leader']->id]);
 
     $warns
         ? $component->assertSee('Három társ alatt nem lesz csapat-átlag és rés')
@@ -141,7 +141,7 @@ it('saves a draft without sending anything', function () {
     Livewire::test(Form::class, ['organization_id' => $setup['organization']->id])
         ->set('organization_id', $setup['organization']->id)
         ->set('team_id', $setup['team']->id)
-        ->set('leader_id', $setup['leader']->id)
+        ->set('leaderIds', [$setup['leader']->id])
         ->call('saveDraft')
         ->assertHasNoErrors();
 
@@ -158,16 +158,17 @@ it('creates a new team and a new leader', function () {
         ->set('organization_id', $setup['organization']->id)
         ->set('newTeam', true)
         ->set('new_team_name', 'Új csapat')
-        ->set('newLeader', true)
-        ->set('leader_last_name', 'Kovács')
-        ->set('leader_first_name', 'Dóra')
-        ->set('leader_email', 'dora@example.com')
+        ->call('removeLeader', $setup['leader']->id)
+        ->call('addNewLeader')
+        ->set('newLeaders.0.last_name', 'Kovács')
+        ->set('newLeaders.0.first_name', 'Dóra')
+        ->set('newLeaders.0.email', 'dora@example.com')
         ->call('saveDraft')
         ->assertHasNoErrors();
 
     $main = MainDiagnosis::query()->sole();
     expect($main->diagnosis->team->name)->toBe('Új csapat')
-        ->and($main->leader->email)->toBe('dora@example.com');
+        ->and($main->leaders->sole()->email)->toBe('dora@example.com');
 });
 
 it('puts users of the organization and new users into a new team on A1, as peers unless taken off (17 · 17.2)', function () {
@@ -277,11 +278,11 @@ it('validates the subject, the team, the leader and the time window', function (
     Livewire::test(Form::class)
         ->set('organization_id', $setup['organization']->id)
         ->set('team_id', $foreignTeam->id)
-        ->set('leader_id', User::factory()->create()->id)
+        ->set('leaderIds', [User::factory()->create()->id])
         ->set('starts_on', today()->addWeek()->toDateString())
         ->set('publishes_on', today()->toDateString())
         ->call('saveDraft')
-        ->assertHasErrors(['team_id', 'leader_id', 'publishes_on']);
+        ->assertHasErrors(['team_id', 'leaderIds.0', 'publishes_on']);
 
     expect(MainDiagnosis::query()->count())->toBe(0);
 });
@@ -293,12 +294,12 @@ it('refuses a new leader who is already in the organization', function () {
     Livewire::test(Form::class)
         ->set('organization_id', $setup['organization']->id)
         ->set('team_id', $setup['team']->id)
-        ->set('newLeader', true)
-        ->set('leader_last_name', 'Már')
-        ->set('leader_first_name', 'Tag')
-        ->set('leader_email', $setup['peers'][0]->email)
+        ->call('addNewLeader')
+        ->set('newLeaders.0.last_name', 'Már')
+        ->set('newLeaders.0.first_name', 'Tag')
+        ->set('newLeaders.0.email', $setup['peers'][0]->email)
         ->call('saveDraft')
-        ->assertHasErrors(['leader_email']);
+        ->assertHasErrors(['newLeaders.0.email']);
 });
 
 it('says when the product has no diagnosis flow', function () {
@@ -316,7 +317,7 @@ it('greys out the invitation while the organization values are missing for a non
     Livewire::test(Form::class)
         ->set('organization_id', $setup['organization']->id)
         ->set('team_id', $setup['team']->id)
-        ->set('leader_id', $setup['leader']->id)
+        ->set('leaderIds', [$setup['leader']->id])
         ->assertSee('A szervezet értékeit előbb a szervezet vezetője vagy az admin adja meg');
 });
 
@@ -375,43 +376,75 @@ it('picks the organization leader as the leader of a team (17 · 17.2)', functio
 
     Livewire::test(Form::class)
         ->set('organization_id', $setup['organization']->id)
-        ->assertSet('leader_id', $setup['leader']->id)
+        ->assertSet('leaderIds', [$setup['leader']->id])
         ->assertDontSee('a szervezet értékeit és a márkád alapját csak olvassa')
-        ->set('leader_id', $setup['peers'][0]->id)
-        ->assertSee('a szervezet értékeit és a márkád alapját csak olvassa')
+        ->call('addLeader', $setup['peers'][0]->id)
+        ->assertSet('leaderIds', [$setup['leader']->id, $setup['peers'][0]->id])
+        ->assertSee($setup['peers'][0]->name.' nem „szervezet vezetője” címkéjű', false)
         ->set('subject', 'person')
-        ->assertSet('leader_id', null);
+        ->assertSet('leaderIds', []);
 });
 
-it('replaces the leader behind its edit button, without an e-mail, and invites them on request', function () {
+it('adds a leader to a saved team diagnosis without an e-mail, invites them on request and takes one off (17 · 17.7)', function () {
     $setup = diagnosisTeam(peers: 1);
     $main = startMainDiagnosis($setup);
     $newLeader = $setup['peers'][0];
     actingAsAdmin($setup['admin']);
 
     Livewire::test(Form::class, ['diagnosis' => $main->diagnosis])
-        ->assertDontSee('Lecserélem a vezetőt')
-        ->assertDontSee('Elküldöm a meghívót az új vezetőnek')
-        ->set('changingLeader', true)
-        ->set('replacementLeaderId', $newLeader->id)
-        ->assertSee('a szervezet értékeit és a márkád alapját csak olvassa')
-        ->call('changeLeader')
+        ->assertDontSee('Meghívót küldök neki')
+        ->call('addLeader', $newLeader->id)
         ->assertHasNoErrors();
 
-    expect($main->refresh()->leader_id)->toBe($newLeader->id);
+    expect($main->refresh()->leaderIds())->toBe([$setup['leader']->id, $newLeader->id])
+        ->and($main->peers()->where('user_id', $newLeader->id)->exists())->toBeFalse();
     Mail::assertNotQueued(DiagnosisLeaderInvitationMail::class, fn ($mail) => $mail->hasTo($newLeader->email));
 
     Livewire::test(Form::class, ['diagnosis' => $main->diagnosis])
-        ->assertSee('Elküldöm a meghívót az új vezetőnek')
-        ->call('inviteLeader');
+        ->assertSee('Meghívót küldök neki')
+        ->call('inviteLeader', $newLeader->id);
 
     Mail::assertQueued(DiagnosisLeaderInvitationMail::class, fn ($mail) => $mail->hasTo($newLeader->email));
 
     Livewire::test(Form::class, ['diagnosis' => $main->refresh()->diagnosis])
-        ->assertDontSee('Elküldöm a meghívót az új vezetőnek')
-        ->call('close');
+        ->assertDontSee('Meghívót küldök neki')
+        ->call('removeLeader', $setup['leader']->id)
+        ->assertHasNoErrors();
+
+    expect($main->refresh()->leaderIds())->toBe([$newLeader->id])
+        ->and($main->peers()->where('user_id', $setup['leader']->id)->exists())->toBeTrue();
+
+    // The last leader stays.
+    Livewire::test(Form::class, ['diagnosis' => $main->refresh()->diagnosis])
+        ->call('removeLeader', $newLeader->id)
+        ->assertSee(__('admin.main_diagnoses.last_leader'));
+
+    expect($main->refresh()->leaderIds())->toBe([$newLeader->id]);
+
+    Livewire::test(Form::class, ['diagnosis' => $main->refresh()->diagnosis])->call('close');
 
     expect($main->refresh()->stage)->toBe(MainDiagnosisStage::Closed);
+});
+
+it('starts a team diagnosis with the team\'s leaders and invites every one of them (17 · 17.2)', function () {
+    Mail::fake();
+    $setup = diagnosisTeam(peers: 2);
+    $coLeader = $setup['peers'][0];
+    $setup['team']->users()->updateExistingPivot($coLeader->id, ['is_leader' => true]);
+    actingAsAdmin($setup['admin']);
+
+    Livewire::test(Form::class)
+        ->set('organization_id', $setup['organization']->id)
+        ->set('team_id', $setup['team']->id)
+        ->assertSet('leaderIds', collect([$setup['leader'], $coLeader])->sortBy(fn ($user) => [$user->last_name, $user->first_name])->pluck('id')->all())
+        ->assertSet('peers', [$setup['peers'][1]->id => true])
+        ->call('sendInvitation')
+        ->assertHasNoErrors();
+
+    $main = MainDiagnosis::query()->sole();
+    expect($main->leaderIds())->toEqualCanonicalizing([$setup['leader']->id, $coLeader->id])
+        ->and($main->peers()->pluck('user_id')->all())->toBe([$setup['peers'][1]->id]);
+    Mail::assertQueued(DiagnosisLeaderInvitationMail::class, 2);
 });
 
 it('lists the stage on the diagnoses list and filters by it', function () {

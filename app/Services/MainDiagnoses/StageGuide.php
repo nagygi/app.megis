@@ -99,7 +99,7 @@ class StageGuide
      */
     public function next(MainDiagnosis $main, ?User $admin): array
     {
-        $main->loadMissing(['leader', 'diagnosis.organization.contactAdmin']);
+        $main->loadMissing(['leaders', 'diagnosis.organization.contactAdmin']);
         $canRun = (bool) $admin?->can('run', $main->diagnosis);
 
         return match ($main->stage) {
@@ -130,8 +130,12 @@ class StageGuide
         $links = [
             __('admin.main_diagnoses.blocker_contact') => route('admin.main-diagnoses.edit', $main->diagnosis).'#contact_admin_id',
             __('admin.main_diagnoses.blocker_values') => route('admin.organizations.values', $organization),
-            __('admin.main_diagnoses.blocker_leader_inactive') => route('admin.organizations.members', $organization),
         ];
+
+        foreach ($main->leaders as $leader) {
+            $links[__('admin.main_diagnoses.blocker_leader_inactive', ['name' => $leader->name])] = route('admin.organizations.members', $organization);
+        }
+
         $issues = array_map(
             fn (string $blocker) => ['tone' => 'error', 'text' => $blocker, 'href' => $links[$blocker] ?? null],
             $this->mainDiagnoses->invitationBlockers($main),
@@ -140,21 +144,24 @@ class StageGuide
         return $this->card(
             turn: 'admin',
             title: __('admin.main_diagnoses.guide.draft.title'),
-            body: __('admin.main_diagnoses.guide.draft.body', ['name' => $main->leader->name]),
+            body: __('admin.main_diagnoses.guide.draft.body', ['name' => $main->leaderNames()]),
             issues: $issues,
             cta: $issues === [] ? ['label' => __('admin.main_diagnoses.send_invitation'), 'href' => route('admin.main-diagnoses.edit', $main->diagnosis).'#invitation'] : null,
         );
     }
 
     /**
-     * Meghívva and Kitöltés: the leader logs in, fills the steps and starts it.
+     * Meghívva and Kitöltés: the leaders log in, fill their steps, and one of
+     * them starts it once all are done. The progress counts every leader's steps.
      *
      * @return array{turn: string, title: string, body: string, progress: ?array{done: int, total: int, label: string}, issues: list<array{tone: string, text: string, href: ?string}>, cta: ?array{label: string, href: string}, note: ?string}
      */
     private function leaderTurn(MainDiagnosis $main, bool $canRun): array
     {
         $invited = $main->stage === MainDiagnosisStage::Invited;
-        $steps = $this->progress->forLeader($main, $main->leader);
+        $steps = collect($this->progress->forLeaders($main));
+        $done = $steps->sum(fn ($list) => $list->doneCount());
+        $total = $steps->sum(fn ($list) => $list->count());
         $issues = [];
 
         if ($invited && $main->invited_at?->lte(now()->subDays(InboxScanner::INVITATION_DAYS))) {
@@ -176,12 +183,12 @@ class StageGuide
             turn: 'leader',
             title: __($invited ? 'admin.main_diagnoses.guide.invited.title' : 'admin.main_diagnoses.guide.filling.title'),
             body: __($invited ? 'admin.main_diagnoses.guide.invited.body' : 'admin.main_diagnoses.guide.filling.body', [
-                'name' => $main->leader->name,
+                'name' => $main->leaderNames(),
                 'date' => $main->invited_at?->format('Y.m.d.') ?? '',
             ]),
-            progress: $invited ? null : ['done' => $steps->doneCount(), 'total' => $steps->count(), 'label' => __('admin.main_diagnoses.guide.filling.progress', ['done' => $steps->doneCount(), 'total' => $steps->count()])],
+            progress: $invited ? null : ['done' => $done, 'total' => $total, 'label' => __('admin.main_diagnoses.guide.filling.progress', ['done' => $done, 'total' => $total])],
             issues: $issues,
-            cta: $canRun ? ['label' => __($this->run->leaderNeedsReminder($main) && $this->run->canRemind($main, $main->leader) ? 'admin.main_diagnoses.guide.remind_leader' : 'admin.main_diagnoses.guide.leader_steps'), 'href' => route('admin.main-diagnoses.run', $main->diagnosis).'#leader'] : null,
+            cta: $canRun ? ['label' => __($this->canRemindAnyLeader($main) ? 'admin.main_diagnoses.guide.remind_leader' : 'admin.main_diagnoses.guide.leader_steps'), 'href' => route('admin.main-diagnoses.run', $main->diagnosis).'#leader'] : null,
             note: $canRun ? null : __('admin.main_diagnoses.guide.by_contact_remind', ['name' => $this->contactName($main)]),
         );
     }
@@ -350,5 +357,13 @@ class StageGuide
     private function contactName(MainDiagnosis $main): string
     {
         return $main->diagnosis->organization->contactAdmin?->name ?? '–';
+    }
+
+    /**
+     * A leader with steps left who was not reminded in the last 48 hours.
+     */
+    private function canRemindAnyLeader(MainDiagnosis $main): bool
+    {
+        return $main->leaders->contains(fn (User $leader) => $this->run->leaderNeedsReminder($main, $leader) && $this->run->canRemind($main, $leader));
     }
 }

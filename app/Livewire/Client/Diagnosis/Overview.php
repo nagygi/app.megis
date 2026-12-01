@@ -172,7 +172,7 @@ class Overview extends Component
                 ? collect($participant->frozenOwnValues())->pluck('name')
                 : (PersonalValueSet::query()->where('user_id', $this->user()->id)->first()?->items()->pluck('name') ?? collect()),
             'experience' => $progress->experienceDiagnosis($main, $this->user()),
-            'leaderName' => $main->leader->name,
+            'leaderName' => $main->leaderNames(),
             'otherRoles' => $this->otherRoles(),
             'home' => $view === 'livewire.client.diagnosis.overview-running' ? $this->runningHome($main, $steps) : null,
             // T5: the week bar and what the peer brought in (prototype T5).
@@ -380,6 +380,6 @@ class Overview extends Component
 
     private function consentText(ConsentKind $kind): string
     {
-        return __('diagnosis.consent.'.$kind->value, ['leader' => $this->main()->leader->name]);
+        return __('diagnosis.consent.'.$kind->value, ['leader' => $this->main()->leaderNames()]);
     }
 }

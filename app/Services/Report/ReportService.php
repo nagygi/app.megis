@@ -35,7 +35,7 @@ class ReportService
     }
 
     /**
-     * The leader and the organization's leaders; a person inside a company
+     * The leaders and the organization's leaders; a person inside a company
      * only themselves; never a peer, who gets the Útravaló (27 · 27.1, 29).
      * Published or closed: the closing ends the feedback, not the report (28).
      */
@@ -45,7 +45,7 @@ class ReportService
             return false;
         }
 
-        if ($main->leader_id === $user->id) {
+        if ($main->isLeader($user)) {
             return true;
         }
 
@@ -70,7 +70,7 @@ class ReportService
         return MainDiagnosis::query()
             ->whereIn('stage', [MainDiagnosisStage::Published->value, MainDiagnosisStage::Closed->value])
             ->whereHas('diagnosis', fn ($query) => $query->where('organization_id', $organization->id))
-            ->with('diagnosis.team')
+            ->with('diagnosis.team', 'leaders')
             ->latest('published_at')
             ->get()
             ->filter(fn (MainDiagnosis $main) => $this->canView($user, $main))

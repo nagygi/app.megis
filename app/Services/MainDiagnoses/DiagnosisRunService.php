@@ -55,13 +55,18 @@ class DiagnosisRunService
     }
 
     /**
-     * The leader has steps left while the diagnosis has not started.
+     * A leader has steps left while the diagnosis has not started: the given
+     * one, or any of them.
      */
-    public function leaderNeedsReminder(MainDiagnosis $main): bool
+    public function leaderNeedsReminder(MainDiagnosis $main, ?User $leader = null): bool
     {
-        return $main->stage->isBeforeRunning()
-            && $main->stage !== MainDiagnosisStage::Draft
-            && $this->progress->forLeader($main, $main->leader)->firstMissing() !== null;
+        if (! $main->stage->isBeforeRunning() || $main->stage === MainDiagnosisStage::Draft) {
+            return false;
+        }
+
+        $leaders = $leader === null ? $main->leaders : collect([$leader]);
+
+        return $leaders->contains(fn (User $each) => $this->progress->forLeader($main, $each)->firstMissing() !== null);
     }
 
     /**
@@ -81,26 +86,30 @@ class DiagnosisRunService
     }
 
     /**
-     * "Még {n} lépés van hátra…" to the leader (19 · E-mailek).
+     * "Még {n} lépés van hátra…" (19 · E-mailek): to the given leader, or to
+     * every leader with steps left, each with the 48-hour limit.
      */
-    public function remindLeader(MainDiagnosis $main, User $admin): bool
+    public function remindLeader(MainDiagnosis $main, User $admin, ?User $leader = null): bool
     {
-        $leader = $main->leader;
+        $sent = false;
 
-        if (! $this->leaderNeedsReminder($main) || ! $this->canRemind($main, $leader)) {
-            return false;
+        foreach ($leader === null ? $main->leaders : [$leader] as $each) {
+            if (! $this->leaderNeedsReminder($main, $each) || ! $this->canRemind($main, $each)) {
+                continue;
+            }
+
+            $steps = $this->progress->forLeader($main, $each);
+
+            $this->send($main, $each, ReminderDispatch::LEADER, $admin, new DiagnosisNoticeMail(
+                __('mail.diagnosis_reminder.leader_subject', ['subject' => $main->subjectName()]),
+                __('mail.diagnosis_reminder.leader_body', ['count' => $steps->count() - $steps->doneCount(), 'subject' => $main->subjectName(), 'minutes' => $steps->remainingMinutes()]),
+                __('mail.diagnosis_reminder.leader_action'),
+                $this->linkFor($main, $each, $admin),
+            ));
+            $sent = true;
         }
 
-        $steps = $this->progress->forLeader($main, $leader);
-
-        $this->send($main, $leader, ReminderDispatch::LEADER, $admin, new DiagnosisNoticeMail(
-            __('mail.diagnosis_reminder.leader_subject', ['subject' => $main->subjectName()]),
-            __('mail.diagnosis_reminder.leader_body', ['count' => $steps->count() - $steps->doneCount(), 'subject' => $main->subjectName(), 'minutes' => $steps->remainingMinutes()]),
-            __('mail.diagnosis_reminder.leader_action'),
-            $this->linkFor($main, $leader, $admin),
-        ));
-
-        return true;
+        return $sent;
     }
 
     /**
@@ -121,8 +130,8 @@ class DiagnosisRunService
             }
 
             $this->send($main, $peer->user, ReminderDispatch::PEER, $admin, new DiagnosisNoticeMail(
-                __('mail.diagnosis_reminder.peer_subject', ['leader' => $main->leader->name]),
-                __('mail.diagnosis_reminder.peer_body', ['leader' => $main->leader->name, 'minutes' => $main->peerMinutes()]),
+                __('mail.diagnosis_reminder.peer_subject', ['leader' => $main->leaderNames()]),
+                __('mail.diagnosis_reminder.peer_body', ['leader' => $main->leaderNames(), 'minutes' => $main->peerMinutes()]),
                 __('mail.diagnosis_reminder.peer_action'),
                 $this->linkFor($main, $peer->user, $admin),
             ));
@@ -138,7 +147,7 @@ class DiagnosisRunService
     public function remindParticipant(MainDiagnosis $main, MainDiagnosisParticipant $participant, User $admin): bool
     {
         if ($participant->role === ParticipantRole::Leader) {
-            return $this->remindLeader($main, $admin);
+            return $this->remindLeader($main, $admin, $participant->user);
         }
 
         if (! $this->canRemind($main, $participant->user)) {
@@ -146,8 +155,8 @@ class DiagnosisRunService
         }
 
         $this->send($main, $participant->user, ReminderDispatch::PEER, $admin, new DiagnosisNoticeMail(
-            __('mail.diagnosis_reminder.peer_subject', ['leader' => $main->leader->name]),
-            __('mail.diagnosis_reminder.peer_body', ['leader' => $main->leader->name, 'minutes' => $main->peerMinutes()]),
+            __('mail.diagnosis_reminder.peer_subject', ['leader' => $main->leaderNames()]),
+            __('mail.diagnosis_reminder.peer_body', ['leader' => $main->leaderNames(), 'minutes' => $main->peerMinutes()]),
             __('mail.diagnosis_reminder.peer_action'),
             $this->linkFor($main, $participant->user, $admin),
         ));
@@ -183,7 +192,7 @@ class DiagnosisRunService
     }
 
     /**
-     * The threshold text for the leader, editable before sending.
+     * The threshold text for the leaders, editable before sending.
      *
      * @return array{subject: string, body: string}
      */
@@ -199,22 +208,28 @@ class DiagnosisRunService
     }
 
     /**
-     * "Szólok a vezetőnek": the edited text goes out.
+     * "Szólok a vezetőnek": the edited text goes out to every leader not
+     * reminded in the last 48 hours.
      */
     public function notifyThreshold(MainDiagnosis $main, User $admin, string $subject, string $body): bool
     {
-        if (! $this->canRemind($main, $main->leader)) {
-            return false;
+        $sent = false;
+
+        foreach ($main->leaders as $leader) {
+            if (! $this->canRemind($main, $leader)) {
+                continue;
+            }
+
+            $this->send($main, $leader, ReminderDispatch::THRESHOLD, $admin, new DiagnosisNoticeMail(
+                $subject,
+                $body,
+                __('mail.diagnosis_reminder.threshold_action'),
+                $this->linkFor($main, $leader, $admin),
+            ));
+            $sent = true;
         }
 
-        $this->send($main, $main->leader, ReminderDispatch::THRESHOLD, $admin, new DiagnosisNoticeMail(
-            $subject,
-            $body,
-            __('mail.diagnosis_reminder.threshold_action'),
-            $this->linkFor($main, $main->leader, $admin),
-        ));
-
-        return true;
+        return $sent;
     }
 
     /**
@@ -247,7 +262,7 @@ class DiagnosisRunService
     }
 
     /**
-     * The publishing day changes; the leader is told (19 · 19.4).
+     * The publishing day changes; the leaders are told (19 · 19.4).
      */
     public function changePublishDate(MainDiagnosis $main, string $date, User $admin): void
     {
@@ -268,12 +283,14 @@ class DiagnosisRunService
             return;
         }
 
-        $this->send($main, $main->leader, ReminderDispatch::WINDOW, $admin, new DiagnosisNoticeMail(
-            __('mail.diagnosis_reminder.window_subject', ['subject' => $main->subjectName()]),
-            __('mail.diagnosis_reminder.window_body', ['subject' => $main->subjectName(), 'date' => $main->publishes_on->format('Y.m.d.')]),
-            __('mail.diagnosis_reminder.window_action'),
-            $this->linkFor($main, $main->leader, $admin),
-        ));
+        foreach ($main->leaders as $leader) {
+            $this->send($main, $leader, ReminderDispatch::WINDOW, $admin, new DiagnosisNoticeMail(
+                __('mail.diagnosis_reminder.window_subject', ['subject' => $main->subjectName()]),
+                __('mail.diagnosis_reminder.window_body', ['subject' => $main->subjectName(), 'date' => $main->publishes_on->format('Y.m.d.')]),
+                __('mail.diagnosis_reminder.window_action'),
+                $this->linkFor($main, $leader, $admin),
+            ));
+        }
     }
 
     /**
@@ -318,7 +335,7 @@ class DiagnosisRunService
 
         if (! $user->isActivated()) {
             $membership = Membership::query()->whereBelongsTo($diagnosis->organization)->where('user_id', $user->id)->with('user', 'organization')->first();
-            $token = $membership === null ? null : $this->memberships->prepareInvitation($membership, $admin ?? $main->leader);
+            $token = $membership === null ? null : $this->memberships->prepareInvitation($membership, $admin ?? $main->leaders->first());
 
             if ($token !== null) {
                 return route('client.invitation.show', $token);

@@ -31,7 +31,7 @@ Szuperadmin és Admin egyaránt használhatja (01).
 Számok és állapotok, válaszok nélkül, ahogy a vezető is látja. A válaszok névvel a részdiagnózisok oldalán érhetők el (17.4).
 
 - **Időablak:** sáv a kezdéstől a publikálásig, a mai nap jelölve.
-- **A vezető:** a lépései (17.3) állapottal (kész · most · hátra), utolsó belépés, a beküldött helyzetek száma.
+- **A vezető:** a lépései (17.3) állapottal (kész · most · hátra), utolsó belépés, a beküldött helyzetek száma. Több vezetőnél vezetőnként egy kártya, mindegyiken saját emlékeztető-gombbal (17 · 17.2). Az emlékeztető, a küszöb-levél és az időablak-értesítő minden vezetőnek megy.
 - **Társak** (csak Teljes, csak csapat):
   - meghívva · belépett · kitöltötte (T4) · visszavonta;
   - lenyitva név szerint;

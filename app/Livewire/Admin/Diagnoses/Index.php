@@ -112,7 +112,7 @@ class Index extends Component
             ->when(MainDiagnosisSubject::tryFrom($this->subject), fn ($query, MainDiagnosisSubject $subject) => $query->where('subject', $subject))
             ->when($this->contact !== '', fn ($query) => $query->whereHas('diagnosis.organization', fn ($organization) => $organization->where('contact_admin_id', $this->contact === 'en' ? auth('admin')->id() : (int) $this->contact)))
             ->when($this->organization !== '', fn ($query) => $query->whereHas('diagnosis', fn ($diagnosis) => $diagnosis->where('organization_id', (int) $this->organization)))
-            ->with(['diagnosis.organization', 'diagnosis.team', 'leader', 'participants'])
+            ->with(['diagnosis.organization', 'diagnosis.team', 'leaders', 'participants'])
             ->latest('id')
             ->get();
         $attention = InboxItem::query()->open()->whereIn('diagnosis_id', $mains->pluck('diagnosis_id'))->pluck('diagnosis_id')->unique()->flip();
@@ -121,20 +121,12 @@ class Index extends Component
 
         $cards = $mains->map(function (MainDiagnosis $main) use ($attention, $progress, $threshold): array {
             $count = match (true) {
-                in_array($main->stage, [MainDiagnosisStage::Draft, MainDiagnosisStage::Invited, MainDiagnosisStage::Filling], true) => (function () use ($main, $progress) {
-                    $steps = $progress->forLeader($main, $main->leader);
-
-                    return __('admin.garden.counts.steps', ['done' => $steps->doneCount(), 'total' => $steps->count()]);
-                })(),
+                in_array($main->stage, [MainDiagnosisStage::Draft, MainDiagnosisStage::Invited, MainDiagnosisStage::Filling], true) => $this->leaderStepCount($main, $progress),
                 $main->stage === MainDiagnosisStage::Running && $main->hasPeers() => __('admin.garden.counts.peers', [
                     'answered' => $threshold->peersAnswered($main),
                     'total' => $main->participants->where('role', ParticipantRole::Peer)->whereNull('excluded_at')->count(),
                 ]),
-                $main->stage === MainDiagnosisStage::Running => (function () use ($main, $progress) {
-                    $steps = $progress->forLeader($main, $main->leader);
-
-                    return __('admin.garden.counts.steps', ['done' => $steps->doneCount(), 'total' => $steps->count()]);
-                })(),
+                $main->stage === MainDiagnosisStage::Running => $this->leaderStepCount($main, $progress),
                 $main->stage === MainDiagnosisStage::Reading => __('admin.garden.counts.measuring_points', ['count' => $main->calculation['measuring_points'] ?? 0]),
                 $main->stage === MainDiagnosisStage::Published => __('admin.garden.counts.published', ['date' => $main->published_at?->format('m.d.') ?? '–']),
                 default => null,
@@ -179,5 +171,16 @@ class Index extends Component
     protected function defaultSort(): array
     {
         return ['date', 'desc'];
+    }
+
+    /**
+     * "5 / 7 lépés" on the card: the leader furthest behind, so the card
+     * shows what still holds up the start (17 · 17.2).
+     */
+    private function leaderStepCount(MainDiagnosis $main, StepProgress $progress): string
+    {
+        $steps = collect($progress->forLeaders($main))->sortBy(fn ($list) => $list->doneCount() - $list->count())->first();
+
+        return __('admin.garden.counts.steps', ['done' => $steps?->doneCount() ?? 0, 'total' => $steps?->count() ?? 0]);
     }
 }

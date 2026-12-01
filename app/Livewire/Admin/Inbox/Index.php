@@ -207,7 +207,7 @@ class Index extends Component
 
         // With the customer of each subject for the datasheet link (33 · 33.1).
         $items = $this->applySorting($query->with(['subject' => fn (MorphTo $subject) => $subject->morphWith([
-            MainDiagnosis::class => ['leader'],
+            MainDiagnosis::class => ['leaders'],
             MainDiagnosisParticipant::class => ['user'],
             ReportFeedback::class => ['user'],
             MirrorSession::class => ['user'],

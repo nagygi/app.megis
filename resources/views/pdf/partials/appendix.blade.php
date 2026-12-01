@@ -9,7 +9,7 @@
 <h2>{{ __('appendix.pdf_title') }}</h2>
 <table>
     <tr><th>{{ __('appendix.who') }}</th><td>{{ $meta['has_peers']
-        ? __('appendix.who_text', ['leader' => $appendix['who']['leader'], 'subject' => $appendix['who']['subject'], 'peers' => $appendix['who']['peers'], 'answered' => $appendix['who']['answered']])
+        ? __('appendix.who_text', ['leader' => $appendix['who']['leader'], 'subject' => $appendix['who']['subject'], 'leaders' => $appendix['who']['leaders'] ?? 1, 'peers' => $appendix['who']['peers'], 'answered' => $appendix['who']['answered']])
         : __('appendix.who_alone', ['leader' => $appendix['who']['leader']]) }}</td></tr>
     {{-- The calendar stays out of the print (28 · 28.2). --}}
     <tr><th>{{ __('appendix.from') }}</th><td>{{ $standalone ? ReportText::standaloneSource($appendix['source']) : __('appendix.from_text', $appendix['sources']) }}</td></tr>

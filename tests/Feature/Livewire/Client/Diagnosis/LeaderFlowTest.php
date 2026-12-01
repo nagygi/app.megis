@@ -69,7 +69,7 @@ it('shows the leader what awaits and moves the diagnosis to filling on the first
 it('keeps V1 "Kezdjük" while only the admin-filled organization values and brand are done', function () {
     $setup = diagnosisTeam();
     $main = startMainDiagnosis($setup);
-    $main->leaderParticipant()->update(['opened_at' => now()->subDay()]);
+    $main->leaderParticipants()->sole()->update(['opened_at' => now()->subDay()]);
     actingAsCustomer($setup['leader']);
 
     $this->get(route('client.diagnosis.show', leaderParams($setup, $main)))
@@ -82,7 +82,7 @@ it('keeps V1 "Kezdjük" while only the admin-filled organization values and bran
 it('greets the leader with "Innen folytatod" once a step is done', function () {
     $setup = diagnosisTeam();
     $main = startMainDiagnosis($setup);
-    $main->leaderParticipant()->update(['opened_at' => now()->subDay()]);
+    $main->leaderParticipants()->sole()->update(['opened_at' => now()->subDay()]);
     confirmOwnValues($setup['leader']);
     actingAsCustomer($setup['leader']);
 
@@ -97,7 +97,7 @@ it('greets the leader with "Innen folytatod" once a step is done', function () {
 it('counts the saved own values as done without "Tovább", so "Folytatom" goes on', function () {
     $setup = diagnosisTeam();
     $main = startMainDiagnosis($setup);
-    $main->leaderParticipant()->update(['opened_at' => now()->subDay()]);
+    $main->leaderParticipants()->sole()->update(['opened_at' => now()->subDay()]);
     actingAsCustomer($setup['leader']);
 
     $component = Livewire::test(OwnValues::class, leaderParams($setup, $main))
@@ -471,7 +471,7 @@ it('sends the experience as a Megélés subdiagnosis with the value set version'
         ->merge(['tree:root', 'tree:trunk', 'tree:crown', 'tree:shadow']);
 
     $component->set('answers.'.$keys[0], '5');
-    expect($main->refresh()->leaderParticipant()->experience_draft)->toBe([$keys[0] => '5']);
+    expect($main->refresh()->leaderParticipants()->sole()->experience_draft)->toBe([$keys[0] => '5']);
 
     $component->call('submit')->assertHasErrors(['answers']);
 
@@ -487,7 +487,7 @@ it('sends the experience as a Megélés subdiagnosis with the value set version'
         ->and($experience->value_set_version_id)->toBe($setup['organization']->valueSet->latestVersion->id)
         ->and($experience->valueRows()->count())->toBe(3)
         ->and($experience->treeRows()->where('tree_element', 'shadow')->first()->experience_state)->toBe(ExperienceState::DontKnow)
-        ->and($main->refresh()->leaderParticipant()->experience_draft)->toBeNull();
+        ->and($main->refresh()->leaderParticipants()->sole()->experience_draft)->toBeNull();
 });
 
 it('skips the processes step and starts the diagnosis from V9', function () {
@@ -524,6 +524,25 @@ it('skips the processes step and starts the diagnosis from V9', function () {
     Mail::assertQueued(DiagnosisPeerInvitationMail::class, fn ($mail) => $mail->hasTo($setup['peers'][0]->email));
 });
 
+it('waits on V9 for the other leaders and names them (23 · 23.4)', function () {
+    $setup = diagnosisTeam(peers: 2);
+    $coLeader = $setup['peers'][0];
+    $main = startMainDiagnosis($setup, overrides: ['leader_ids' => [$setup['leader']->id, $coLeader->id]]);
+    confirmOwnValues($setup['leader']);
+    $version = $setup['organization']->valueSet->latestVersion;
+    app(ExperienceService::class)->submit($main, $setup['leader'], $version, collect(app(ExperienceService::class)->rows($version->snapshot))->mapWithKeys(fn ($row) => [$row['key'] => '4'])->all());
+    $main->stepMarks()->create(['user_id' => $setup['leader']->id, 'step' => DiagnosisStep::Processes, 'mark' => StepMark::Skipped]);
+    actingAsCustomer($setup['leader']);
+
+    Livewire::test(Visibility::class, leaderParams($setup, $main))
+        ->assertSee('A többi vezető')
+        ->assertSee('Még várunk: '.$coLeader->name)
+        ->assertDontSee('Még hiányzik')
+        ->call('startDiagnosis');
+
+    expect($main->refresh()->stage)->toBe(MainDiagnosisStage::Invited);
+});
+
 it('reopens the experience when the organization values changed after it was sent', function () {
     $setup = diagnosisTeam();
     $main = startMainDiagnosis($setup);
@@ -551,7 +570,7 @@ it('makes a private person\'s own values the organization values', function () {
     ]);
     $person = User::factory()->create();
     Membership::factory()->for($organization)->for($person)->organizationLeader()->create();
-    $main = startMainDiagnosis(['organization' => $organization, 'team' => null, 'leader' => $person, 'admin' => User::factory()->admin()->create()], overrides: ['team_id' => null, 'leader_id' => null]);
+    $main = startMainDiagnosis(['organization' => $organization, 'team' => null, 'leader' => $person, 'admin' => User::factory()->admin()->create()], overrides: ['team_id' => null, 'leader_ids' => []]);
     actingAsCustomer($person);
 
     $component = Livewire::test(OwnValues::class, ['organization' => $organization, 'diagnosis' => $main->diagnosis]);
@@ -581,7 +600,7 @@ it('asks a private person about the brand base in the singular', function () {
     ]);
     $person = User::factory()->create();
     Membership::factory()->for($organization)->for($person)->organizationLeader()->create();
-    $main = startMainDiagnosis(['organization' => $organization, 'team' => null, 'leader' => $person, 'admin' => User::factory()->admin()->create()], overrides: ['team_id' => null, 'leader_id' => null]);
+    $main = startMainDiagnosis(['organization' => $organization, 'team' => null, 'leader' => $person, 'admin' => User::factory()->admin()->create()], overrides: ['team_id' => null, 'leader_ids' => []]);
     actingAsCustomer($person);
 
     // The question is the header's subtitle (prototype V4).

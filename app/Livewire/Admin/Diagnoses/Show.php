@@ -320,7 +320,7 @@ class Show extends Component
     {
         $this->diagnosis->refresh()->load([
             'organization', 'team', 'user', 'type', 'creator', 'transitions.creator', 'material',
-            'main.leader', 'main.participants', 'parent', 'process', 'scoreOverrider', 'valueSetVersion',
+            'main.leaders', 'main.participants', 'parent', 'process', 'scoreOverrider', 'valueSetVersion',
         ]);
 
         $rows = $this->diagnosis->rows()->with(['value', 'valueVersion', 'process', 'area', 'overrider'])->get();

@@ -44,8 +44,8 @@ use Illuminate\Support\Facades\Mail;
  *     new_team_name?: ?string,
  *     member_ids?: list<int>,
  *     new_members?: list<array{first_name: string, last_name: string, email: string, peer: bool}>,
- *     leader_id?: ?int,
- *     new_leader?: ?array{first_name: string, last_name: string, email: string},
+ *     leader_ids?: list<int>,
+ *     new_leaders?: list<array{first_name: string, last_name: string, email: string}>,
  *     excluded_peer_ids?: list<int>,
  *     starts_on?: ?string,
  *     publishes_on: string,
@@ -81,7 +81,8 @@ class MainDiagnosisService
             $subject = $organization->isIndividual() ? MainDiagnosisSubject::Individual : MainDiagnosisSubject::from($data['subject']);
             $team = $subject === MainDiagnosisSubject::Team ? $this->resolveTeam($organization, $data) : null;
             $notPeerIds = $team === null ? [] : $this->addTeamMembers($organization, $team, $data, $actor);
-            $leader = $this->resolveLeader($organization, $subject, $team, $data, $actor);
+            $leaders = $this->resolveLeaders($organization, $subject, $team, $data, $actor);
+            $leader = $leaders->first();
             $startsOn = filled($data['starts_on'] ?? null) ? CarbonImmutable::parse($data['starts_on']) : null;
 
             $diagnosis = $this->diagnoses->create([
@@ -103,14 +104,16 @@ class MainDiagnosisService
                 'product_id' => $product->id,
                 'product_key' => $product->key,
                 'product_name' => $product->name,
-                'leader_id' => $leader->id,
                 'stage' => MainDiagnosisStage::Draft,
                 'starts_on' => $startsOn?->toDateString(),
                 'publishes_on' => $data['publishes_on'],
                 'show_peer_quotes' => $data['show_peer_quotes'],
             ]);
 
-            $main->participants()->create(['user_id' => $leader->id, 'role' => ParticipantRole::Leader]);
+            foreach ($leaders as $each) {
+                $main->participants()->create(['user_id' => $each->id, 'role' => ParticipantRole::Leader]);
+            }
+
             $this->syncPeers($main, [...($data['excluded_peer_ids'] ?? []), ...$notPeerIds]);
 
             $diagnosis->transitions()->latest('id')->first()?->update(['to_stage' => MainDiagnosisStage::Draft]);
@@ -180,22 +183,27 @@ class MainDiagnosisService
         }
 
         if ($main->subject !== MainDiagnosisSubject::Individual
-            && ! $this->isOrganizationLeader($organization, $main->leader)
+            && ! $main->leaders->contains(fn (User $leader) => $this->isOrganizationLeader($organization, $leader))
             && ($organization->valueSet()->first()?->items()->count() ?? 0) === 0) {
             $blockers[] = __('admin.main_diagnoses.blocker_values');
         }
 
-        $membership = Membership::query()->whereBelongsTo($organization)->where('user_id', $main->leader_id)->first();
+        $memberships = Membership::query()->whereBelongsTo($organization)->whereIn('user_id', $main->leaderIds())->get()->keyBy('user_id');
 
-        if ($membership === null || $membership->status === MembershipStatus::Inactive) {
-            $blockers[] = __('admin.main_diagnoses.blocker_leader_inactive');
+        foreach ($main->leaders as $leader) {
+            $membership = $memberships->get($leader->id);
+
+            if ($membership === null || $membership->status === MembershipStatus::Inactive) {
+                $blockers[] = __('admin.main_diagnoses.blocker_leader_inactive', ['name' => $leader->name]);
+            }
         }
 
         return $blockers;
     }
 
     /**
-     * "Meghívó küldése": the first gate; the leader's invitation goes out only from here.
+     * "Meghívó küldése": the first gate; the leaders' invitations go out only
+     * from here, to every leader at once (17 · 17.2).
      */
     public function invite(MainDiagnosis $main, User $actor): void
     {
@@ -205,29 +213,88 @@ class MainDiagnosisService
 
         DB::transaction(function () use ($main, $actor): void {
             $this->stages->transition($main, MainDiagnosisStage::Invited, $actor);
-            $this->sendLeaderInvitation($main, $actor);
+
+            foreach ($main->leaders as $leader) {
+                $this->sendLeaderInvitation($main, $leader, $actor);
+            }
         });
     }
 
     /**
-     * The leader is replaced with a confirmation; the old leader's answers
-     * stay, and they become a peer while still in the team (17 · 17.2). No
-     * e-mail goes out to the new leader: A1 sends the invitation on its own
-     * button (17 · 17.7).
+     * Another leader of a team's diagnosis until reading (17 · 17.7). They get
+     * the "csapat vezető" tag in the team and stop being a peer of the same
+     * diagnosis. No e-mail goes out: A1 sends the invitation on its own button.
      */
-    public function changeLeader(MainDiagnosis $main, User $newLeader): void
+    public function addLeader(MainDiagnosis $main, User $user): void
     {
-        if (! $main->acceptsInput() && $main->stage !== MainDiagnosisStage::Draft) {
-            throw new DiagnosisException(__('admin.main_diagnoses.locked_after_reading'));
-        }
+        $this->ensureLeadersEditable($main);
 
-        if ($main->leader_id === $newLeader->id) {
+        if ($main->subject !== MainDiagnosisSubject::Team || $main->isLeader($user)) {
             return;
         }
 
-        DB::transaction(function () use ($main, $newLeader): void {
-            $oldLeaderId = $main->leader_id;
+        DB::transaction(function () use ($main, $user): void {
+            $main->participants()->where('role', ParticipantRole::Peer)->where('user_id', $user->id)->update(['excluded_at' => now()]);
+            $main->participants()->updateOrCreate(
+                ['user_id' => $user->id, 'role' => ParticipantRole::Leader],
+                ['replaced_at' => null, 'excluded_at' => null, 'opened_at' => null, 'invited_at' => null],
+            );
+            $main->diagnosis->team?->users()->syncWithoutDetaching([$user->id => ['is_leader' => true]]);
+        });
 
+        $main->unsetRelation('leaders');
+
+        // Each leader counts as one person in the team experience (18 · 18.4).
+        RecalculateMainDiagnosis::dispatch($main);
+    }
+
+    /**
+     * A leader taken off a team's diagnosis; one always stays (17 · 17.7).
+     * Their answers stay, and they become a peer while in the team, invited
+     * at once if it runs (25 · 25.1).
+     */
+    public function removeLeader(MainDiagnosis $main, User $user): void
+    {
+        $this->ensureLeadersEditable($main);
+
+        if (! $main->isLeader($user)) {
+            return;
+        }
+
+        if (count($main->leaderIds()) < 2) {
+            throw new DiagnosisException(__('admin.main_diagnoses.last_leader'));
+        }
+
+        DB::transaction(function () use ($main, $user): void {
+            $main->participants()
+                ->where('role', ParticipantRole::Leader)
+                ->where('user_id', $user->id)
+                ->whereNull('replaced_at')
+                ->update(['replaced_at' => now()]);
+            $main->unsetRelation('leaders');
+
+            $this->makePeerIfInTeam($main, $user);
+        });
+
+        RecalculateMainDiagnosis::dispatch($main);
+    }
+
+    /**
+     * The one leader is replaced with a confirmation: a person's own diagnosis
+     * (17 · 17.7), or a team's with a single leader. The old leader's answers
+     * stay; no e-mail goes out to the new one.
+     */
+    public function changeLeader(MainDiagnosis $main, User $newLeader): void
+    {
+        $this->ensureLeadersEditable($main);
+
+        if ($main->leaderIds() === [$newLeader->id]) {
+            return;
+        }
+
+        $oldLeaders = $main->leaders;
+
+        DB::transaction(function () use ($main, $newLeader, $oldLeaders): void {
             $main->participants()
                 ->where('role', ParticipantRole::Leader)
                 ->whereNull('replaced_at')
@@ -240,23 +307,15 @@ class MainDiagnosisService
                 ['user_id' => $newLeader->id, 'role' => ParticipantRole::Leader],
                 ['replaced_at' => null, 'excluded_at' => null, 'opened_at' => null, 'invited_at' => null],
             );
-            $main->update(['leader_id' => $newLeader->id]);
+            $main->unsetRelation('leaders');
 
             $diagnosis = $main->diagnosis;
 
             if ($main->subject === MainDiagnosisSubject::Team && $diagnosis->team !== null) {
                 $diagnosis->team->users()->syncWithoutDetaching([$newLeader->id => ['is_leader' => true]]);
 
-                // The old leader is a peer like the rest of the team; invited at once if it runs (25 · 25.1).
-                if ($main->hasPeers() && $this->teamPeerCandidates($diagnosis->team, $newLeader->id)->contains('id', $oldLeaderId)) {
-                    $peer = $main->participants()->updateOrCreate(
-                        ['user_id' => $oldLeaderId, 'role' => ParticipantRole::Peer],
-                        ['excluded_at' => null],
-                    );
-
-                    if ($main->stage === MainDiagnosisStage::Running && $peer->invited_at === null) {
-                        $this->invitePeer($peer);
-                    }
+                foreach ($oldLeaders as $oldLeader) {
+                    $this->makePeerIfInTeam($main, $oldLeader);
                 }
             }
 
@@ -265,7 +324,6 @@ class MainDiagnosisService
             }
         });
 
-        // The leader counts as one person in the team experience (18 · 18.4).
         RecalculateMainDiagnosis::dispatch($main);
     }
 
@@ -303,11 +361,15 @@ class MainDiagnosisService
             throw new DiagnosisException(__('diagnosis.cannot_start'));
         }
 
-        $steps = $this->progress->forLeader($main, $leader);
-        $missing = $steps->firstMissing(except: DiagnosisStep::Visibility);
+        $missing = $this->progress->forLeader($main, $leader)->firstMissing(except: DiagnosisStep::Visibility);
 
         if ($missing !== null) {
             throw new DiagnosisException(__('diagnosis.step_missing', ['step' => $missing->step->label()]));
+        }
+
+        // Every leader is done before it runs (23 · 23.4).
+        if ($waiting = $this->progress->unfinishedLeaders($main)) {
+            throw new DiagnosisException(__('diagnosis.visibility.waiting_for', ['names' => MainDiagnosis::joinNames(array_column($waiting, 'name'))]));
         }
 
         DB::transaction(function () use ($main, $leader): void {
@@ -339,7 +401,7 @@ class MainDiagnosisService
             ->get();
 
         foreach ($mains as $main) {
-            if (! $main->hasPeers() || $main->leader_id === $user->id) {
+            if (! $main->hasPeers() || $main->isLeader($user)) {
                 continue;
             }
 
@@ -365,7 +427,7 @@ class MainDiagnosisService
             return false;
         }
 
-        $token = $this->memberships->prepareInvitation($membership, $actor ?? $main->leader);
+        $token = $this->memberships->prepareInvitation($membership, $actor ?? $main->leaders->first());
         $peer->update(['invited_at' => now()]);
 
         Mail::to($peer->user->email)->queue(new DiagnosisPeerInvitationMail($main, $peer->user, $token));
@@ -374,15 +436,15 @@ class MainDiagnosisService
     }
 
     /**
-     * "Új meghívó" from the Beérkező (22 · 22.2): a fresh link to the leader or
-     * the peer. An inactive member gets none.
+     * "Új meghívó" from the Beérkező (22 · 22.2) or A1: a fresh link to that
+     * leader or peer. An inactive member gets none.
      */
     public function resendInvitation(MainDiagnosisParticipant $participant, User $actor): bool
     {
         $main = $participant->mainDiagnosis;
 
         if ($participant->role === ParticipantRole::Leader) {
-            $this->sendLeaderInvitation($main, $actor);
+            $this->sendLeaderInvitation($main, $participant->user, $actor);
 
             return true;
         }
@@ -401,7 +463,7 @@ class MainDiagnosisService
             ->acceptingInput()
             ->withParticipant($user)
             ->whereHas('diagnosis', fn ($query) => $query->where('organization_id', $organization->id))
-            ->with('diagnosis.team', 'diagnosis.organization', 'diagnosis.user')
+            ->with('diagnosis.team', 'diagnosis.organization', 'diagnosis.user', 'leaders')
             ->get()
             // A peer joins once the diagnosis runs and they started on T1.
             ->filter(fn (MainDiagnosis $main) => $main->isLeader($user)
@@ -455,17 +517,18 @@ class MainDiagnosisService
     }
 
     /**
-     * Team members who can be peers: everyone but the leader, whatever their tags (17 · 17.2).
+     * Team members who can be peers: everyone but the leaders, whatever their tags (17 · 17.2).
      *
+     * @param  list<int>  $leaderIds
      * @return Collection<int, User>
      */
-    public function teamPeerCandidates(Team $team, ?int $leaderId): Collection
+    public function teamPeerCandidates(Team $team, array $leaderIds): Collection
     {
         return $team->users()
             ->whereHas('memberships', fn ($query) => $query
                 ->where('organization_id', $team->organization_id)
                 ->where('status', '!=', MembershipStatus::Inactive))
-            ->when($leaderId, fn ($query) => $query->whereKeyNot($leaderId))
+            ->whereNotIn('users.id', $leaderIds)
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
@@ -496,14 +559,13 @@ class MainDiagnosisService
         return blank($name) ? null : trim($name);
     }
 
-    private function sendLeaderInvitation(MainDiagnosis $main, User $actor): void
+    private function sendLeaderInvitation(MainDiagnosis $main, User $leader, User $actor): void
     {
         $organization = $main->diagnosis->organization;
-        $leader = $main->leader;
         $membership = Membership::query()->whereBelongsTo($organization)->where('user_id', $leader->id)->firstOrFail();
         $token = $this->memberships->prepareInvitation($membership, $actor);
 
-        $main->leaderParticipant()?->update(['invited_at' => now()]);
+        $main->leaderParticipants()->where('user_id', $leader->id)->update(['invited_at' => now()]);
 
         Mail::to($leader->email)->queue(new DiagnosisLeaderInvitationMail(
             $main,
@@ -574,43 +636,92 @@ class MainDiagnosisService
     }
 
     /**
-     * The leader of a team gets the "csapat vezető" tag there (17 · 17.2, 02 · 2.6);
-     * a new leader is added with the 02 rules, without an e-mail yet.
+     * The leaders: a team's can be several, each with the "csapat vezető" tag
+     * there (17 · 17.2, 02 · 2.6); a new one is added with the 02 rules,
+     * without an e-mail yet. A person's diagnosis is led by the person, a
+     * private person's by its only user.
      *
      * @param  MainDiagnosisData  $data
+     * @return Collection<int, User>
      */
-    private function resolveLeader(Organization $organization, MainDiagnosisSubject $subject, ?Team $team, array $data, User $actor): User
+    private function resolveLeaders(Organization $organization, MainDiagnosisSubject $subject, ?Team $team, array $data, User $actor): Collection
     {
         if ($subject === MainDiagnosisSubject::Individual) {
-            return $organization->users()->firstOrFail();
+            return collect([$organization->users()->firstOrFail()]);
         }
 
-        if ($subject === MainDiagnosisSubject::Team && filled($data['new_leader']['email'] ?? null)) {
-            $membership = $this->memberships->add($organization, [
-                'email' => $data['new_leader']['email'],
-                'first_name' => $data['new_leader']['first_name'] ?? null,
-                'last_name' => $data['new_leader']['last_name'] ?? null,
+        $ids = array_values(array_unique(array_map('intval', $data['leader_ids'] ?? [])));
+
+        if ($subject === MainDiagnosisSubject::Person) {
+            $ids = array_slice($ids, 0, 1);
+        }
+
+        $existing = $organization->users()
+            ->wherePivot('status', '!=', MembershipStatus::Inactive->value)
+            ->whereIn('users.id', $ids)
+            ->get()
+            ->sortBy(fn (User $user) => array_search($user->id, $ids, true))
+            ->values();
+
+        $new = $subject !== MainDiagnosisSubject::Team ? collect() : collect($data['new_leaders'] ?? [])
+            ->filter(fn (array $leader) => filled($leader['email'] ?? null))
+            ->map(fn (array $leader) => $this->memberships->add($organization, [
+                'email' => $leader['email'],
+                'first_name' => $leader['first_name'] ?? null,
+                'last_name' => $leader['last_name'] ?? null,
                 'is_organization_leader' => false,
                 'is_employee' => true,
                 'is_partner' => false,
                 'teams' => [],
-            ], $actor, sendNow: false);
-            $leader = $membership->user;
-        } else {
-            $leader = $organization->users()
-                ->wherePivot('status', '!=', MembershipStatus::Inactive->value)
-                ->findOrFail($data['leader_id'] ?? null);
+            ], $actor, sendNow: false)->user);
+
+        $leaders = $existing->concat($new)->values();
+
+        if ($leaders->isEmpty() || count($existing) !== count($ids)) {
+            throw new DiagnosisException(__('admin.main_diagnoses.leaders_required'));
         }
 
         if ($team !== null) {
-            $team->users()->syncWithoutDetaching([$leader->id => ['is_leader' => true]]);
+            $team->users()->syncWithoutDetaching($leaders->mapWithKeys(fn (User $leader) => [$leader->id => ['is_leader' => true]])->all());
         }
 
-        return $leader;
+        return $leaders;
     }
 
     /**
-     * Peers are the team's members except the leader; A1 can take any of them off.
+     * A leader taken off becomes a peer like the rest of the team, invited at
+     * once if it runs (17 · 17.7, 25 · 25.1).
+     */
+    private function makePeerIfInTeam(MainDiagnosis $main, User $user): void
+    {
+        $team = $main->diagnosis->team;
+
+        if (! $main->hasPeers() || $team === null || ! $this->teamPeerCandidates($team, $main->leaderIds())->contains('id', $user->id)) {
+            return;
+        }
+
+        $peer = $main->participants()->updateOrCreate(
+            ['user_id' => $user->id, 'role' => ParticipantRole::Peer],
+            ['excluded_at' => null],
+        );
+
+        if ($main->stage === MainDiagnosisStage::Running && $peer->invited_at === null) {
+            $this->invitePeer($peer->setRelation('mainDiagnosis', $main));
+        }
+    }
+
+    /**
+     * The leaders change until reading (17 · 17.7).
+     */
+    private function ensureLeadersEditable(MainDiagnosis $main): void
+    {
+        if (! $main->acceptsInput() && $main->stage !== MainDiagnosisStage::Draft) {
+            throw new DiagnosisException(__('admin.main_diagnoses.locked_after_reading'));
+        }
+    }
+
+    /**
+     * Peers are the team's members except the leaders; A1 can take any of them off.
      *
      * @param  list<int>  $excludedUserIds
      * @return list<MainDiagnosisParticipant> peers that are newly on the list
@@ -624,7 +735,7 @@ class MainDiagnosisService
         $team = $main->diagnosis->team;
         $added = [];
 
-        foreach ($this->teamPeerCandidates($team, $main->leader_id) as $user) {
+        foreach ($this->teamPeerCandidates($team, $main->leaderIds()) as $user) {
             $peer = $main->participants()->firstOrCreate(['user_id' => $user->id, 'role' => ParticipantRole::Peer]);
             $wasOnList = ! $peer->wasRecentlyCreated && $peer->excluded_at === null;
             $exclude = in_array($user->id, $excludedUserIds, true);

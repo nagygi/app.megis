@@ -5,7 +5,8 @@ return [
     // RM · Melléklet (28 · 28.2).
     'title' => 'Honnan tudjuk?',
     'who' => 'Kire',
-    'who_text' => ':leader és a(z) :subject · 1 vezető · :peers társ, :answered kitöltötte',
+    // :leaders is how many leaders it had; snapshots from before several leaders say 1 (17 · 17.2).
+    'who_text' => ':leader és a(z) :subject · :leaders vezető · :peers társ, :answered kitöltötte',
     'who_alone' => ':leader',
     'from' => 'Miből',
     'from_text' => ':conversations beszélgetés · :recordings felvétel · :documents dokumentum · :mirrors Értéktükör',

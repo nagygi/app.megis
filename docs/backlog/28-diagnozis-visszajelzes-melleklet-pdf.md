@@ -27,7 +27,7 @@ Három dolog, ami a riportot (27) körülveszi:
 
 - **Hol érhető el:** a menüből („Honnan tudjuk?”) és minden fejezet aljáról.
 - **Fejléc-blokkok:**
-  - **Kire:** „{Vezető} és a {Csapat} · 1 vezető · {n} társ, {k} kitöltötte”.
+  - **Kire:** „{Vezető} és a {Csapat} · {v} vezető · {n} társ, {k} kitöltötte”. Több vezetőnél a nevek „és”-sel összefűzve állnak (17 · 17.2).
   - **Miből:** „{n} beszélgetés · {m} felvétel · {k} dokumentum · {j} Értéktükör · naptár, 90 nap”. Csak belső forrás, csatorna nem. A naptár csak akkor, ha volt; a PDF-ben nem szerepel.
   - **Mikor:** az időablak.
   - **Ki olvasta:** „mégis · publikálva {dátum}”.

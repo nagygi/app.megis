@@ -130,26 +130,28 @@
         </x-ui.card>
 
         <div class="grid gap-6 lg:grid-cols-2">
-            {{-- A vezető --}}
-            <x-ui.card as="section" bordered id="leader" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="leader-title">
-                <h2 id="leader-title" class="text-lg font-semibold">{{ __('admin.run.leader') }} · <x-admin.user-link :user="$main->leader" /></h2>
-                @php($current = $leaderSteps->firstMissing())
-                <ol class="flex flex-col gap-1.5 text-sm">
-                    @foreach ($leaderSteps->steps as $state)
-                        <li class="flex items-center gap-3">
-                            <x-diagnosis.state-mark :state="$state->done ? 'done' : ($current?->step === $state->step ? 'now' : 'later')" />
-                            <span @class(['font-semibold' => $current?->step === $state->step])>{{ $state->step->label() }}</span>
-                        </li>
-                    @endforeach
-                </ol>
-                <p class="text-sm text-grey-700">
-                    {{ __('admin.run.last_login', ['date' => $main->leader->last_login_at?->format('Y.m.d. H:i') ?? '–']) }}
-                    · {{ __('admin.run.situations', ['count' => $leaderSituations]) }}
-                </p>
-                @if ($canRemindLeader)
-                    <x-ui.button tone="outline" size="sm" icon="mail" class="self-start" wire:click="remindLeader">{{ __('admin.run.remind_leader') }}</x-ui.button>
-                @endif
-            </x-ui.card>
+            {{-- A vezető(k): one card each; the first carries the #leader anchor of the guide (17 · 17.2). --}}
+            @foreach ($leaderCards as $card)
+                <x-ui.card as="section" bordered :id="$loop->first ? 'leader' : 'leader-'.$card['user']->id" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="leader-title-{{ $card['user']->id }}" wire:key="leader-card-{{ $card['user']->id }}">
+                    <h2 id="leader-title-{{ $card['user']->id }}" class="text-lg font-semibold">{{ __('admin.run.leader') }} · <x-admin.user-link :user="$card['user']" /></h2>
+                    @php($current = $card['steps']->firstMissing())
+                    <ol class="flex flex-col gap-1.5 text-sm">
+                        @foreach ($card['steps']->steps as $state)
+                            <li class="flex items-center gap-3">
+                                <x-diagnosis.state-mark :state="$state->done ? 'done' : ($current?->step === $state->step ? 'now' : 'later')" />
+                                <span @class(['font-semibold' => $current?->step === $state->step])>{{ $state->step->label() }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                    <p class="text-sm text-grey-700">
+                        {{ __('admin.run.last_login', ['date' => $card['user']->last_login_at?->format('Y.m.d. H:i') ?? '–']) }}
+                        · {{ __('admin.run.situations', ['count' => $card['situations']]) }}
+                    </p>
+                    @if ($card['canRemind'])
+                        <x-ui.button tone="outline" size="sm" icon="mail" class="self-start" wire:click="remindLeader({{ $card['user']->id }})">{{ __('admin.run.remind_leader') }}</x-ui.button>
+                    @endif
+                </x-ui.card>
+            @endforeach
 
             {{-- Társak (Teljes, csapat) --}}
             @if ($main->hasPeers())
@@ -270,7 +272,7 @@
                 @else
                     <x-form.select name="conversation.with_user_id" wire:model="conversation.with_user_id" :label="__('admin.run.conversations.with_label')">
                         <option value="">–</option>
-                        @foreach ($conversation['with_kind'] === 'leader' ? collect([$main->leader]) : $peerStates->pluck('peer.user') as $person)
+                        @foreach ($conversation['with_kind'] === 'leader' ? $main->leaders : $peerStates->pluck('peer.user') as $person)
                             <option value="{{ $person->id }}">{{ $person->name }}</option>
                         @endforeach
                     </x-form.select>

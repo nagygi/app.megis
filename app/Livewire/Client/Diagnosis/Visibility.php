@@ -9,6 +9,7 @@ use App\Models\Diagnosis;
 use App\Models\Organization;
 use App\Services\Diagnoses\ThresholdPolicy;
 use App\Services\MainDiagnoses\MainDiagnosisService;
+use App\Services\MainDiagnoses\StepProgress;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -16,7 +17,8 @@ use Livewire\Component;
  * V9 · Indul a diagnózis, before 2026-11-27 "Ki lát mit" (23 · 23.4): who
  * sees what, valid until the end; the only button starts the diagnosis. It
  * only informs, nothing can be switched here. A peer reads their own version
- * from the Profile (31 · 31.5), still called "Ki lát mit".
+ * from the Profile (31 · 31.5), still called "Ki lát mit". With several
+ * leaders it starts once every one of them is done (17 · 17.2).
  */
 class Visibility extends Component
 {
@@ -50,6 +52,7 @@ class Visibility extends Component
                 'main' => $this->main(),
                 'actors' => $this->peerActors(),
                 'isLeader' => false,
+                'leaderCount' => count($this->main()->leaderIds()),
             ])->layout('layouts::client', [
                 'title' => __('client.profile.visibility'),
                 'subtitle' => __('diagnosis.visibility.lead'),
@@ -62,6 +65,9 @@ class Visibility extends Component
         $steps = $this->steps();
         $missing = $steps->firstMissing(except: DiagnosisStep::Visibility);
         $beforeRunning = $this->main()->stage->isBeforeRunning();
+        $waiting = $beforeRunning
+            ? array_values(array_filter(app(StepProgress::class)->unfinishedLeaders($this->main()), fn (array $leader) => $leader['user']->id !== $this->user()->id))
+            : [];
         $layout = $this->stepLayout(DiagnosisStep::Visibility, __('diagnosis.visibility.leader_lead'));
 
         // Started, the page only tells who sees what, as the Profile's link names it.
@@ -75,12 +81,15 @@ class Visibility extends Component
             'isLeader' => true,
             'missing' => $missing,
             'missingUrl' => $missing === null ? null : $this->stepUrl($missing->step),
-            'canStart' => $beforeRunning && $missing === null,
+            'waiting' => $waiting,
+            'leaderCount' => count($this->main()->leaderIds()),
+            'canStart' => $beforeRunning && $missing === null && $waiting === [],
         ])->layout('layouts::client', $layout)->title($layout['title']);
     }
 
     /**
-     * The leader's version: Te, A társak (with peers only), A mégis (23 · 23.4).
+     * The leader's version: Te, A többi vezető (with several), A társak (with
+     * peers only), A mégis (23 · 23.4).
      *
      * @return array<string, array{sees: string, not: string}>
      */
@@ -93,6 +102,10 @@ class Visibility extends Component
                 'not' => __('diagnosis.visibility.you_not'),
             ],
         ];
+
+        if (count($main->leaderIds()) > 1) {
+            $actors['co_leaders'] = ['sees' => __('diagnosis.visibility.co_leaders_sees'), 'not' => __('diagnosis.visibility.co_leaders_not')];
+        }
 
         if ($main->hasPeers()) {
             $actors['peers'] = ['sees' => __('diagnosis.visibility.peers_sees'), 'not' => __('diagnosis.visibility.peers_not')];

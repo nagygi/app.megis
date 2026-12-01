@@ -38,7 +38,7 @@
             <h2 class="text-xl font-semibold">{{ __('client.home.greeting', ['name' => $user->first_name ?? $user->name]) }}</h2>
             @if ($later)
                 {{-- "Nem most" on T1: the invitation waits (25 · 25.2). --}}
-                <p>{{ __('client.home.later', ['leader' => $later->leader->name, 'subject' => $later->subjectName()]) }}</p>
+                <p>{{ __('client.home.later', ['leader' => $later->leaderNames(), 'subject' => $later->subjectName()]) }}</p>
                 <x-ui.button class="self-start" icon-right="arrow-right" :href="route('client.diagnosis.show', [$organization, $later->diagnosis])">{{ __('client.home.later_continue') }}</x-ui.button>
             @else
                 <p>{{ $lead }}</p>

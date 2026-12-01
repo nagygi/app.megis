@@ -268,7 +268,7 @@ class Processes extends Component
 
         $unclassified = $this->unclassifiedMaterials()->with(['user', 'creator'])->get();
         $members = $this->members();
-        $this->calendarUserId ??= $this->runningDiagnosis()?->leader_id ?? $members->first()?->id;
+        $this->calendarUserId ??= $this->runningDiagnosis()?->leaders->first()?->id ?? $members->first()?->id;
 
         foreach ($unclassified as $material) {
             $this->classify[$material->uuid] ??= ['process_id' => null, 'date' => $material->placed_at->toDateString()];
@@ -318,7 +318,7 @@ class Processes extends Component
 
     /**
      * A calendar goes in any member's name, with or without a running diagnosis (09 · 9.2);
-     * the diagnosis goes along only for its leader, so it ends with its time window (09 · 9.4).
+     * the diagnosis goes along only for its leaders, so it ends with its time window (09 · 9.4).
      *
      * @return array{0: User, 1: ?MainDiagnosis}
      */
@@ -332,7 +332,7 @@ class Processes extends Component
         $user = User::query()->findOrFail($this->calendarUserId);
         $main = $this->runningDiagnosis();
 
-        return [$user, $main?->leader_id === $user->id ? $main : null];
+        return [$user, $main?->isLeader($user) ? $main : null];
     }
 
     /**

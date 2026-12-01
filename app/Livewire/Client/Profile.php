@@ -200,7 +200,7 @@ class Profile extends Component
     public function remindPeers(int $mainId, DiagnosisRunService $run, ImpersonationService $impersonation): void
     {
         abort_if($impersonation->isImpersonating(), 403, __('impersonation.forbidden'));
-        $main = MainDiagnosis::query()->whereKey($mainId)->where('leader_id', auth()->id())->where('stage', MainDiagnosisStage::Running)->firstOrFail();
+        $main = MainDiagnosis::query()->whereKey($mainId)->withParticipant(auth()->user(), ParticipantRole::Leader)->where('stage', MainDiagnosisStage::Running)->firstOrFail();
 
         $run->remindPeers($main, auth()->user());
         session()->flash('status', __('diagnosis.home.reminded'));
@@ -260,7 +260,7 @@ class Profile extends Component
         $teams = $user->teams()->where('teams.organization_id', $this->organization->id)->pluck('name');
 
         $leaderMain = MainDiagnosis::query()
-            ->where('leader_id', $user->id)
+            ->withParticipant($user, ParticipantRole::Leader)
             ->whereNotIn('stage', [MainDiagnosisStage::Draft->value, MainDiagnosisStage::Closed->value])
             ->whereHas('diagnosis', fn ($query) => $query->where('organization_id', $this->organization->id))
             ->with('diagnosis.organization.contactAdmin', 'diagnosis.team')
