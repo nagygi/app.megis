@@ -2,7 +2,7 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
-## 1.123 · – · 2026-12-01
+## 1.123 · af2d6fd · 2026-12-01
 
 Diagnózis indítása (A1): a csapatba itt is fel lehet venni embert, a szervezet felhasználói közül vagy új felhasználóként (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése).
 
