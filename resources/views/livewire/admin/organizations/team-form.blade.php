@@ -43,75 +43,16 @@
                     @endforelse
                 </ul>
 
-                {{-- The candidates open under the search; ↓ and ↑ walk them, Enter adds the first, Esc closes. --}}
-                <div
-                    x-data="{
-                        open: false,
-                        options() {
-                            return [...this.$refs.candidates.querySelectorAll('button')];
-                        },
-                        move(step) {
-                            const options = this.options();
-                            const index = options.indexOf(document.activeElement) + step;
-                            index < 0 ? this.$refs.search.focus() : options[Math.min(index, options.length - 1)]?.focus();
-                        },
-                    }"
-                    @click.outside="open = false"
-                    @focusout="if (! $el.contains($event.relatedTarget)) open = false"
-                    @keydown.escape="open = false"
-                    class="flex flex-col gap-1.5"
-                >
-                    <label for="team-member-search" class="text-sm font-medium">{{ __('admin.teams.add_member') }}</label>
-                    <div class="relative">
-                        <x-megis.icon name="search" class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-grey-600" />
-                        <input
-                            id="team-member-search"
-                            x-ref="search"
-                            type="search"
-                            wire:model.live.debounce.300ms="memberSearch"
-                            placeholder="{{ __('admin.teams.add_member_placeholder') }}"
-                            autocomplete="off"
-                            aria-controls="team-member-candidates"
-                            aria-describedby="team-member-search-help"
-                            @focus="open = true"
-                            @input="open = true"
-                            @keydown.enter.prevent="$wire.addFirstCandidate($el.value)"
-                            @keydown.down.prevent="open = true; $nextTick(() => move(1))"
-                            class="field w-full pl-10"
-                        >
-                        <x-ui.card
-                            padding="none"
-                            id="team-member-candidates"
-                            x-ref="candidates"
-                            x-show="open"
-                            x-cloak
-                            x-on:keydown.down.prevent="move(1)"
-                            x-on:keydown.up.prevent="move(-1)"
-                            class="absolute inset-x-0 top-full z-30 mt-1.5 flex max-h-72 flex-col gap-0.5 overflow-y-auto p-2 text-charcoal"
-                        >
-                            @forelse ($candidates as $candidate)
-                                <button
-                                    type="button"
-                                    wire:key="team-candidate-{{ $candidate->user_id }}"
-                                    wire:click="addMember({{ $candidate->user_id }})"
-                                    @click="$refs.search.focus()"
-                                    class="flex min-h-10 w-full items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-grey-100 focus-visible:bg-grey-100"
-                                >
-                                    <x-megis.icon name="plus" class="shrink-0 text-grey-600" />
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block font-semibold">{{ $candidate->user->name }}</span>
-                                        @if ($candidate->user->name !== $candidate->user->email)
-                                            <span class="block text-sm break-all text-grey-700">{{ $candidate->user->email }}</span>
-                                        @endif
-                                    </span>
-                                </button>
-                            @empty
-                                <p class="px-3 py-2 text-sm text-grey-700">{{ $hasCandidates ? __('admin.common.empty') : __('admin.teams.no_candidates') }}</p>
-                            @endforelse
-                        </x-ui.card>
-                    </div>
-                    <p id="team-member-search-help" class="text-sm text-grey-600">{{ __('admin.teams.members_help') }}</p>
-                </div>
+                <x-admin.member-search
+                    id="team-member"
+                    :label="__('admin.teams.add_member')"
+                    :help="__('admin.teams.members_help')"
+                    :candidates="$candidates"
+                    :has-candidates="$hasCandidates"
+                    model="memberSearch"
+                    add="addMember"
+                    add-first="addFirstCandidate"
+                />
             @endunless
         </fieldset>
 

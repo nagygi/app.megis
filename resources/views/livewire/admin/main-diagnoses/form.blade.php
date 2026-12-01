@@ -122,6 +122,73 @@
                                     </x-ui.button>
                                 @endif
                             </div>
+
+                            {{-- Csapattagok: A1 puts users into the team right here, from the organization or new (17 · 17.2). --}}
+                            @if (! $main && ($newTeam || $team_id))
+                                <div class="flex flex-col gap-3" id="a1-team-members">
+                                    <h3 class="font-semibold text-charcoal">{{ __('admin.main_diagnoses.members') }}</h3>
+                                    <p class="text-sm text-grey-700">{{ __('admin.main_diagnoses.members_help') }}</p>
+
+                                    @if ($teamMembers->isEmpty() && $addedMembers->isEmpty())
+                                        <p class="text-sm text-grey-700">{{ __('admin.main_diagnoses.members_empty') }}</p>
+                                    @else
+                                        <ul class="divide-y divide-grey-200 rounded-card border border-grey-250">
+                                            @foreach ($teamMembers as $member)
+                                                <li wire:key="a1-team-member-{{ $member->id }}" class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-4">
+                                                    <span class="min-w-0 flex-1">
+                                                        <span class="font-semibold text-charcoal">{{ $member->name }}</span>
+                                                        @if ($member->name !== $member->email)
+                                                            <span class="text-sm break-all text-grey-700">· {{ $member->email }}</span>
+                                                        @endif
+                                                    </span>
+                                                    @if ($member->pivot->is_leader)
+                                                        <x-ui.chip size="sm">{{ __('admin.members.team_leader') }}</x-ui.chip>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                            @foreach ($addedMembers as $member)
+                                                <li wire:key="a1-added-member-{{ $member->id }}" class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-4">
+                                                    <span class="min-w-0 flex-1">
+                                                        <span class="font-semibold text-charcoal">{{ $member->name }}</span>
+                                                        @if ($member->name !== $member->email)
+                                                            <span class="text-sm break-all text-grey-700">· {{ $member->email }}</span>
+                                                        @endif
+                                                    </span>
+                                                    <x-ui.icon-button icon="close" :label="__('admin.main_diagnoses.remove_member', ['name' => $member->name])" wire:click="removeMember({{ $member->id }})" />
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+
+                                    @foreach ($newMembers as $index => $newMember)
+                                        <div wire:key="a1-new-member-{{ $index }}" class="flex flex-col gap-4 rounded-field bg-grey-100 p-4">
+                                            <p class="text-sm font-medium text-charcoal">{{ __('admin.main_diagnoses.new_member') }}</p>
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <x-form.input :name="'newMembers.'.$index.'.last_name'" wire:model.blur="newMembers.{{ $index }}.last_name" :label="__('admin.members.last_name')" />
+                                                <x-form.input :name="'newMembers.'.$index.'.first_name'" wire:model.blur="newMembers.{{ $index }}.first_name" :label="__('admin.members.first_name')" />
+                                            </div>
+                                            <x-form.input :name="'newMembers.'.$index.'.email'" type="email" wire:model.blur="newMembers.{{ $index }}.email" :label="__('admin.members.email')" :help="__('admin.main_diagnoses.new_member_help')" required />
+                                            <x-ui.button tone="ghost" size="sm" class="-ml-1.5 self-start" wire:click="removeNewMember({{ $index }})">{{ __('admin.main_diagnoses.remove_new_member') }}</x-ui.button>
+                                        </div>
+                                    @endforeach
+
+                                    @error('newMembers')
+                                        <x-ui.notice tone="error">{{ $message }}</x-ui.notice>
+                                    @enderror
+
+                                    <x-admin.member-search
+                                        id="a1-member"
+                                        :label="__('admin.main_diagnoses.add_member')"
+                                        :candidates="$memberCandidates"
+                                        :has-candidates="$hasMemberCandidates"
+                                        :no-candidates="__('admin.main_diagnoses.no_member_candidates')"
+                                        model="memberSearch"
+                                        add="addMember"
+                                        add-first="addFirstMember"
+                                    />
+                                    <x-ui.button tone="ghost" size="sm" icon="plus" class="-ml-1.5 self-start" wire:click="addNewMember">{{ __('admin.main_diagnoses.add_new_member') }}</x-ui.button>
+                                </div>
+                            @endif
                         @endif
 
                         {{-- Vezető --}}
@@ -203,16 +270,25 @@
                                 <fieldset class="flex min-w-0 flex-col gap-3">
                                     <legend class="mb-2 font-semibold text-charcoal">{{ __('admin.main_diagnoses.peers') }}</legend>
                                     <p class="text-sm text-grey-700">{{ __('admin.main_diagnoses.peers_help') }}</p>
-                                    @forelse ($peerCandidates as $candidate)
+                                    @foreach ($peerCandidates as $candidate)
                                         <x-form.checkbox
                                             :name="'peers.'.$candidate->id"
                                             wire:model.live="peers.{{ $candidate->id }}"
                                             :label="$candidate->name.' · '.$candidate->email"
                                         />
-                                    @empty
-                                        <p class="text-sm text-grey-700">{{ __('admin.main_diagnoses.peers_empty') }}</p>
-                                    @endforelse
-                                    @if ($peerCandidates->filter(fn ($candidate) => $peers[$candidate->id] ?? false)->count() < \App\Services\Diagnoses\ThresholdPolicy::PEERS)
+                                    @endforeach
+                                    {{-- The new users A1 adds: ticked on their own row until saving gives them an id. --}}
+                                    @foreach ($main ? [] : $newMembers as $index => $newMember)
+                                        <x-form.checkbox
+                                            :name="'newMembers.'.$index.'.peer'"
+                                            wire:model.live="newMembers.{{ $index }}.peer"
+                                            :label="__('admin.main_diagnoses.new_member_peer', ['name' => filled(trim($newMember['last_name'].' '.$newMember['first_name'])) ? trim($newMember['last_name'].' '.$newMember['first_name']).' · '.$newMember['email'] : ($newMember['email'] ?: '…')])"
+                                        />
+                                    @endforeach
+                                    @if ($peerCandidates->isEmpty() && ($main || $newMembers === []))
+                                        <p class="text-sm text-grey-700">{{ __($main ? 'admin.main_diagnoses.peers_empty' : 'admin.main_diagnoses.peers_empty_create') }}</p>
+                                    @endif
+                                    @if ($peerCandidates->filter(fn ($candidate) => $peers[$candidate->id] ?? false)->count() + ($main ? 0 : collect($newMembers)->where('peer', true)->count()) < \App\Services\Diagnoses\ThresholdPolicy::PEERS)
                                         {{-- Starting is still allowed, so a warning; it changes with every tick, hence the polite status. --}}
                                         <x-ui.notice tone="warning" role="status">{{ __('admin.main_diagnoses.peers_below_threshold') }}</x-ui.notice>
                                     @endif

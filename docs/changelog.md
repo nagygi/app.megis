@@ -2,6 +2,20 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
+## 1.123 · – · 2026-12-01
+
+Diagnózis indítása (A1): a csapatba itt is fel lehet venni embert, a szervezet felhasználói közül vagy új felhasználóként (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése).
+
+- **Eddig:** az „Új csapat” csak nevet kapott. Tagot a szervezet Felhasználók fülén lehetett a csapatba tenni, utána vissza kellett jönni az A1-be, hogy legyenek társak.
+- **Most:** a Csapat alatt új **Csapattagok** blokk jelenik meg, új és meglévő csapatnál is, de csak indításkor:
+  - a csapat jelenlegi tagjai, a vezetők „csapat vezető” címkével;
+  - „Felhasználó hozzáadása a csapathoz”: kereső név vagy e-mail alapján, a szervezet nem inaktív, még nem tag felhasználói közül;
+  - „+ Új felhasználó”: vezetéknév, keresztnév (opcionális), e-mail. A szervezetbe munkatárs címkével, „Felvéve” állapotban kerül, e-mail nélkül. A létszám limit itt is számít; ha betelik, semmi nem mentődik.
+  - Mentéskor mind a csapatba kerülnek, a csapat oldalán is. A Társak között alapból bepipálva állnak, és kivehetők. A társ-meghívót az indulásnál kapják, az új felhasználó regisztrációs linkkel.
+- **Hibajavítás:** ha az A1-en kiválasztott csapat után „Új csapat”-ra váltottak, a Társak még a korábbi csapat tagjait mutatták.
+- A csapat oldalának felhasználó-keresője közös komponens lett (`x-admin.member-search`); a működése nem változott.
+- Jegyszöveg: 17 · 17.2.
+
 ## 1.122 · 19b94cf · 2026-12-01
 
 Képességet csak a Képességek lépés szövegéből mérünk, az Értéktükörből soha. A diktálás nem fogad el a böngészőtől más anyagot, és a hosszabb szövegmezők nem ajánlanak fel korábbi szöveget (Trello: „Képességek bekérése BUG”, 2. kör).

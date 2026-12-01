@@ -51,6 +51,23 @@ class Form extends Component
 
     public string $new_team_name = '';
 
+    /**
+     * Users of the organization A1 puts into the team on saving (17 · 17.2).
+     *
+     * @var list<int>
+     */
+    public array $addedMemberIds = [];
+
+    /**
+     * New users A1 adds to the organization and the team, without an e-mail
+     * yet; "peer" is their tick among the peers.
+     *
+     * @var list<array{last_name: string, first_name: string, email: string, peer: bool}>
+     */
+    public array $newMembers = [];
+
+    public string $memberSearch = '';
+
     public ?int $leader_id = null;
 
     public bool $newLeader = false;
@@ -151,13 +168,67 @@ class Form extends Component
 
     public function updatedSubject(): void
     {
-        $this->reset(['team_id', 'leader_id', 'peers', 'newLeader']);
+        $this->reset(['team_id', 'leader_id', 'peers', 'newLeader', 'addedMemberIds', 'newMembers', 'memberSearch']);
         $this->leader_id = $this->defaultLeaderId();
     }
 
+    /**
+     * Another team: who was added for the previous one is not carried over.
+     */
     public function updatedTeamId(): void
     {
+        $this->reset(['addedMemberIds', 'newMembers', 'memberSearch']);
         $this->resetPeers();
+    }
+
+    public function updatedNewTeam(): void
+    {
+        $this->resetPeers();
+    }
+
+    /**
+     * A user of the organization into the team, a peer unless taken off (17 · 17.2).
+     */
+    public function addMember(int $userId): void
+    {
+        if ($this->memberCandidates()->contains('user_id', $userId)) {
+            $this->addedMemberIds[] = $userId;
+            $this->peers[$userId] = true;
+        }
+
+        $this->memberSearch = '';
+    }
+
+    /**
+     * Enter in the search: the first match of what is typed, even before the
+     * debounced search has reached the server.
+     */
+    public function addFirstMember(string $search): void
+    {
+        $this->memberSearch = $search;
+        $first = $this->memberCandidates($search)->first();
+
+        if ($first !== null) {
+            $this->addMember($first->user_id);
+        }
+    }
+
+    public function removeMember(int $userId): void
+    {
+        $this->addedMemberIds = array_values(array_filter($this->addedMemberIds, fn ($id): bool => (int) $id !== $userId));
+        unset($this->peers[$userId]);
+    }
+
+    public function addNewMember(): void
+    {
+        $this->newMembers[] = ['last_name' => '', 'first_name' => '', 'email' => '', 'peer' => true];
+    }
+
+    public function removeNewMember(int $index): void
+    {
+        unset($this->newMembers[$index]);
+        $this->newMembers = array_values($this->newMembers);
+        $this->resetValidation();
     }
 
     public function updatedLeaderId(): void
@@ -291,7 +362,7 @@ class Form extends Component
         $organization = $this->organization();
         $product = $organization?->product;
         $subject = MainDiagnosisSubject::tryFrom($this->subject);
-        $team = $this->team_id === null ? null : Team::query()->find($this->team_id);
+        $team = $this->selectedTeam();
         $leader = $this->leader();
         $hasFlow = $this->main !== null || ($product?->hasDiagnosisFlow() ?? false);
         $productKey = $this->main?->product_key ?? $product?->key;
@@ -325,7 +396,15 @@ class Form extends Component
                 && ($this->isNewLeader() || ($this->leader_id !== null && ! $organizationLeaderIds->contains($this->leader_id))),
             'replacementNotOrganizationLeader' => $this->replacementLeaderId !== null && ! $organizationLeaderIds->contains($this->replacementLeaderId),
             'leaderAwaitsInvitation' => $this->leaderAwaitsInvitation(),
-            'peerCandidates' => $hasPeers && $team !== null ? $mainDiagnoses->teamPeerCandidates($team, $leader?->id) : collect(),
+            'peerCandidates' => match (true) {
+                ! $hasPeers => collect(),
+                $this->main === null => $this->peerUsers(),
+                default => $team === null ? collect() : $mainDiagnoses->teamPeerCandidates($team, $leader?->id),
+            },
+            'teamMembers' => $this->main === null && $team !== null ? $team->users()->orderBy('last_name')->orderBy('first_name')->get() : collect(),
+            'addedMembers' => User::query()->whereIn('id', $this->addedMemberIds)->orderBy('last_name')->orderBy('first_name')->get(),
+            'memberCandidates' => $this->memberCandidates($this->memberSearch),
+            'hasMemberCandidates' => $this->memberCandidates()->isNotEmpty(),
             'externalClients' => $this->externalClientOptions($organization),
             'blockers' => $this->blockers($organization, $subject, $leader, $hasFlow, $mainDiagnoses),
             'readingStartsOn' => filled($this->publishes_on)
@@ -393,8 +472,14 @@ class Form extends Component
             'leader_last_name' => [Rule::requiredIf($this->isNewLeader()), 'nullable', 'string', 'max:255'],
             'leader_first_name' => [Rule::requiredIf($this->isNewLeader()), 'nullable', 'string', 'max:255'],
             'leader_email' => [Rule::requiredIf($this->isNewLeader()), 'nullable', 'email', 'max:255', $this->notMemberYet()],
+            'addedMemberIds' => ['array'],
+            'addedMemberIds.*' => ['integer', Rule::in($this->leaderOptions()->pluck('id'))],
+            'newMembers' => ['array'],
+            'newMembers.*.last_name' => ['nullable', 'string', 'max:255'],
+            'newMembers.*.first_name' => ['nullable', 'string', 'max:255'],
+            'newMembers.*.email' => ['required', 'email', 'max:255', 'distinct:ignore_case', $this->notMemberYet(), $this->notTheNewLeader()],
             ...$this->windowRules(),
-        ], attributes: $this->attributeNames());
+        ], ['newMembers.*.email.distinct' => __('admin.main_diagnoses.member_email_twice')], $this->attributeNames());
 
         if (! ($organization->product?->hasDiagnosisFlow() ?? false)) {
             $this->addError('organization_id', __('admin.main_diagnoses.no_flow'));
@@ -410,6 +495,13 @@ class Form extends Component
                 'subject' => $this->subject,
                 'team_id' => $this->newTeam ? null : $this->team_id,
                 'new_team_name' => $this->newTeam ? $this->new_team_name : null,
+                'member_ids' => array_values(array_map('intval', $this->addedMemberIds)),
+                'new_members' => array_map(fn (array $member): array => [
+                    'first_name' => trim($member['first_name']),
+                    'last_name' => trim($member['last_name']),
+                    'email' => trim($member['email']),
+                    'peer' => (bool) $member['peer'],
+                ], $this->newMembers),
                 'leader_id' => $this->isNewLeader() ? null : $this->leader_id,
                 'new_leader' => $this->isNewLeader() ? [
                     'first_name' => trim($this->leader_first_name),
@@ -427,7 +519,7 @@ class Form extends Component
 
             return $main;
         } catch (HeadcountLimitReachedException) {
-            $this->addError('leader_email', __('admin.main_diagnoses.headcount_full'));
+            $this->addError($this->newMembers !== [] ? 'newMembers' : 'leader_email', __('admin.main_diagnoses.headcount_full'));
         } catch (DiagnosisException $exception) {
             $this->addError('organization_id', $exception->getMessage());
         }
@@ -502,6 +594,9 @@ class Form extends Component
             'leader_last_name' => __('admin.members.last_name'),
             'leader_first_name' => __('admin.members.first_name'),
             'leader_email' => __('admin.members.email'),
+            'newMembers.*.last_name' => __('admin.members.last_name'),
+            'newMembers.*.first_name' => __('admin.members.first_name'),
+            'newMembers.*.email' => __('admin.members.email'),
             'name' => __('admin.main_diagnoses.name'),
             'starts_on' => __('admin.main_diagnoses.starts_on'),
             'publishes_on' => __('admin.main_diagnoses.publishes_on'),
@@ -531,6 +626,18 @@ class Form extends Component
 
             if ($exists) {
                 $fail(__('admin.main_diagnoses.leader_already_member'));
+            }
+        };
+    }
+
+    /**
+     * A new team member is not the new leader written above.
+     */
+    private function notTheNewLeader(): Closure
+    {
+        return function (string $attribute, mixed $email, Closure $fail): void {
+            if ($this->isNewLeader() && Str::lower(trim((string) $email)) === Str::lower(trim($this->leader_email))) {
+                $fail(__('admin.main_diagnoses.member_email_twice'));
             }
         };
     }
@@ -620,6 +727,69 @@ class Form extends Component
     }
 
     /**
+     * The chosen team of the organization; none while A1 makes a new one.
+     */
+    private function selectedTeam(): ?Team
+    {
+        if ($this->newTeam || $this->team_id === null || $this->organization_id === null) {
+            return null;
+        }
+
+        return Team::query()->where('organization_id', $this->organization_id)->find($this->team_id);
+    }
+
+    /**
+     * Who A1 can still put into the team: a user of the organization who is
+     * not inactive, not in the team yet and not its leader, matching the
+     * search by name or e-mail.
+     *
+     * @return Collection<int, Membership>
+     */
+    private function memberCandidates(string $search = ''): Collection
+    {
+        if ($this->main !== null || $this->organization_id === null || $this->subject !== MainDiagnosisSubject::Team->value) {
+            return collect();
+        }
+
+        $taken = ($this->selectedTeam()?->users()->pluck('users.id') ?? collect())
+            ->merge(array_map('intval', $this->addedMemberIds))
+            ->when(! $this->isNewLeader() && $this->leader_id !== null, fn (Collection $ids) => $ids->push($this->leader_id));
+        $term = Str::lower(trim($search));
+
+        return Membership::query()
+            ->where('organization_id', $this->organization_id)
+            ->where('status', '!=', MembershipStatus::Inactive)
+            ->whereNotIn('user_id', $taken->all())
+            ->with('user')
+            ->get()
+            ->filter(fn (Membership $membership) => $term === '' || Str::contains(Str::lower($membership->user->name.' '.$membership->user->email), $term))
+            ->sortBy(fn (Membership $membership) => $membership->user->name, SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+    }
+
+    /**
+     * The peers before saving: the team's users and those A1 adds, without
+     * the leader (17 · 17.2). The new users are ticked on their own rows.
+     *
+     * @return Collection<int, User>
+     */
+    private function peerUsers(): Collection
+    {
+        $team = $this->selectedTeam();
+        $leaderId = $this->isNewLeader() ? null : $this->leader_id;
+        $teamUsers = $team === null ? collect() : app(MainDiagnosisService::class)->teamPeerCandidates($team, $leaderId);
+        $added = User::query()
+            ->whereIn('id', $this->addedMemberIds)
+            ->when($leaderId, fn ($query) => $query->whereKeyNot($leaderId))
+            ->get();
+
+        return $teamUsers->concat($added)
+            ->unique('id')
+            ->sortBy(fn (User $user) => $user->name, SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+    }
+
+    /**
      * @return list<int>
      */
     private function excludedPeerIds(): array
@@ -628,7 +798,8 @@ class Form extends Component
     }
 
     /**
-     * Every team member but the leader is a peer until A1 takes them off (17 · 17.2).
+     * Every team member but the leader is a peer until A1 takes them off
+     * (17 · 17.2); a tick A1 already set stays.
      */
     private function resetPeers(): void
     {
@@ -636,11 +807,8 @@ class Form extends Component
             return;
         }
 
-        $team = $this->team_id === null ? null : Team::query()->find($this->team_id);
-
-        $this->peers = $team === null ? [] : app(MainDiagnosisService::class)
-            ->teamPeerCandidates($team, $this->leader_id)
-            ->mapWithKeys(fn (User $user) => [$user->id => true])
+        $this->peers = $this->peerUsers()
+            ->mapWithKeys(fn (User $user) => [$user->id => $this->peers[$user->id] ?? true])
             ->all();
     }
 
@@ -652,7 +820,7 @@ class Form extends Component
     {
         $organization = $this->organization();
 
-        $this->reset(['team_id', 'leader_id', 'peers', 'newTeam', 'new_team_name', 'newLeader']);
+        $this->reset(['team_id', 'leader_id', 'peers', 'newTeam', 'new_team_name', 'newLeader', 'addedMemberIds', 'newMembers', 'memberSearch']);
         // Every active client is asked by default (35 · 35.4).
         $this->externalClientIds = app(ExternalClientMeasurementService::class)->selectableClients($organization)->pluck('id')->all();
         $this->contact_admin_id = $organization?->contact_admin_id;

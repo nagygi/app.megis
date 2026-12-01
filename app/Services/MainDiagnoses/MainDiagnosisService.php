@@ -8,7 +8,9 @@ use App\Enums\MainDiagnosisStage;
 use App\Enums\MainDiagnosisSubject;
 use App\Enums\MembershipStatus;
 use App\Enums\ParticipantRole;
+use App\Events\TeamMemberAdded;
 use App\Exceptions\DiagnosisException;
+use App\Exceptions\HeadcountLimitReachedException;
 use App\Jobs\RecalculateMainDiagnosis;
 use App\Mail\DiagnosisLeaderInvitationMail;
 use App\Mail\DiagnosisPeerInvitationMail;
@@ -40,6 +42,8 @@ use Illuminate\Support\Facades\Mail;
  *     subject: string,
  *     team_id?: ?int,
  *     new_team_name?: ?string,
+ *     member_ids?: list<int>,
+ *     new_members?: list<array{first_name: string, last_name: string, email: string, peer: bool}>,
  *     leader_id?: ?int,
  *     new_leader?: ?array{first_name: string, last_name: string, email: string},
  *     excluded_peer_ids?: list<int>,
@@ -76,6 +80,7 @@ class MainDiagnosisService
         return DB::transaction(function () use ($data, $actor, $organization, $product): MainDiagnosis {
             $subject = $organization->isIndividual() ? MainDiagnosisSubject::Individual : MainDiagnosisSubject::from($data['subject']);
             $team = $subject === MainDiagnosisSubject::Team ? $this->resolveTeam($organization, $data) : null;
+            $notPeerIds = $team === null ? [] : $this->addTeamMembers($organization, $team, $data, $actor);
             $leader = $this->resolveLeader($organization, $subject, $team, $data, $actor);
             $startsOn = filled($data['starts_on'] ?? null) ? CarbonImmutable::parse($data['starts_on']) : null;
 
@@ -106,7 +111,7 @@ class MainDiagnosisService
             ]);
 
             $main->participants()->create(['user_id' => $leader->id, 'role' => ParticipantRole::Leader]);
-            $this->syncPeers($main, $data['excluded_peer_ids'] ?? []);
+            $this->syncPeers($main, [...($data['excluded_peer_ids'] ?? []), ...$notPeerIds]);
 
             $diagnosis->transitions()->latest('id')->first()?->update(['to_stage' => MainDiagnosisStage::Draft]);
 
@@ -519,6 +524,53 @@ class MainDiagnosisService
         }
 
         return Team::query()->whereBelongsTo($organization)->findOrFail($data['team_id'] ?? null);
+    }
+
+    /**
+     * A1 puts users of the organization and new users into the team (17 · 17.2),
+     * before the diagnosis exists, so its peers are taken from them. A new user
+     * joins with the 02 rules, without an e-mail yet; a running diagnosis of the
+     * team takes each of them as a peer, as from the team's own form.
+     *
+     * @param  MainDiagnosisData  $data
+     * @return list<int> the new users A1 took off the peers
+     *
+     * @throws HeadcountLimitReachedException
+     */
+    private function addTeamMembers(Organization $organization, Team $team, array $data, User $actor): array
+    {
+        $inTeam = $team->users()->pluck('users.id');
+        $joining = Membership::query()
+            ->whereBelongsTo($organization)
+            ->where('status', '!=', MembershipStatus::Inactive)
+            ->whereIn('user_id', $data['member_ids'] ?? [])
+            ->pluck('user_id')
+            ->diff($inTeam);
+
+        foreach ($joining as $userId) {
+            $team->users()->attach($userId, ['is_leader' => false]);
+            TeamMemberAdded::dispatch($team, User::query()->findOrFail($userId));
+        }
+
+        $notPeers = [];
+
+        foreach ($data['new_members'] ?? [] as $member) {
+            $membership = $this->memberships->add($organization, [
+                'email' => $member['email'],
+                'first_name' => filled($member['first_name'] ?? null) ? $member['first_name'] : null,
+                'last_name' => filled($member['last_name'] ?? null) ? $member['last_name'] : null,
+                'is_organization_leader' => false,
+                'is_employee' => true,
+                'is_partner' => false,
+                'teams' => [$team->id => false],
+            ], $actor, sendNow: false);
+
+            if (! ($member['peer'] ?? true)) {
+                $notPeers[] = $membership->user_id;
+            }
+        }
+
+        return $notPeers;
     }
 
     /**

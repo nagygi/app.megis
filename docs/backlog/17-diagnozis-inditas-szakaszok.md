@@ -30,6 +30,10 @@ Egy lap, a prototípus A1-e szerint:
   - Magánszemély típusú szervezetnél (02): magánszemély, nem választható.
   - Szervezet típusnál: **Csapat**, vagy **Egy ember, a cég értékeivel**. Az utóbbi egyfős diagnózis: társ nélkül, a szervezet értékeihez mérve. A riportját csak a felhasználó és a mégis látja (27.1), és a Szervezet nézet átlagába nem számít bele (18.5).
 - **Csapat** (csapatnál kötelező): a szervezet csapatai közül, vagy „+ Új csapat” névvel.
+- **Csapattagok** (csak indításkor, új és meglévő csapatnál is): a csapat tagjai, a vezetők „csapat vezető” címkével. A csapatba itt is fel lehet venni embert, hogy ne kelljen a szervezet Felhasználók fülére átmenni:
+  - „Felhasználó hozzáadása a csapathoz”: kereső név vagy e-mail alapján, a szervezet nem inaktív, még nem tag felhasználói közül;
+  - „+ Új felhasználó”: vezetéknév, keresztnév (opcionális), e-mail. A 02 szabályai szerint kerül a szervezetbe: munkatárs címkével, „Felvéve” állapotban, e-mail nélkül. A létszám limit itt is számít;
+  - mentéskor kerülnek a csapatba, és a csapat oldalán is ott lesznek. A Társak között alapból bepipálva állnak; a társ-meghívót az indulásnál kapják (25).
 - **Vezető** (kötelező):
   - csapatnál a szervezet egy felhasználója, vagy új (név, e-mail), a 02 meghívási szabályaival; a csapatnál „csapat vezető” címkét kap (02 · 2.6);
   - csapatnál alapból a szervezet „szervezet vezetője” címkéjű felhasználója. Ha más lesz a vezető, kis figyelmeztetés jelzi, hogy a szervezet értékeit és a márkád alapját csak olvassa (17.3);
@@ -37,7 +41,7 @@ Egy lap, a prototípus A1-e szerint:
   - egy embernél maga a diagnosztizált felhasználó.
 - **Társak** (csak Teljes, csak csapat):
   - a csapat felhasználói a vezetőn kívül, címkétől függetlenül (munkatárs, partner);
-  - csapathoz embert csak az admin rendel (02), a vezető nem hív meg senkit ([NM-16](../backlog_nem_MVP/NM-16-tarsak-meghivasa-vezetotol.md));
+  - csapathoz embert csak az admin rendel (02, vagy itt, a Csapattagoknál), a vezető nem hív meg senkit ([NM-16](../backlog_nem_MVP/NM-16-tarsak-meghivasa-vezetotol.md));
   - az A1 listázza őket, és egyenként kivehető, ki ne legyen társ;
   - aki a futás alatt kerül a csapatba, az olvasat indításáig automatikusan társ lesz;
   - a meghívásukat a 25 írja le.

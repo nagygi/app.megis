@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MainDiagnosisStage;
+use App\Enums\MembershipStatus;
 use App\Livewire\Admin\Diagnoses\Form as DiagnosisForm;
 use App\Livewire\Admin\Diagnoses\Index;
 use App\Livewire\Admin\MainDiagnoses\Form;
@@ -10,6 +11,7 @@ use App\Mail\DiagnosisLeaderInvitationMail;
 use App\Models\Diagnosis;
 use App\Models\DiagnosisType;
 use App\Models\MainDiagnosis;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Product;
 use App\Models\Team;
@@ -166,6 +168,105 @@ it('creates a new team and a new leader', function () {
     $main = MainDiagnosis::query()->sole();
     expect($main->diagnosis->team->name)->toBe('Új csapat')
         ->and($main->leader->email)->toBe('dora@example.com');
+});
+
+it('puts users of the organization and new users into a new team on A1, as peers unless taken off (17 · 17.2)', function () {
+    Mail::fake();
+    $setup = diagnosisTeam(peers: 0);
+    $outsiders = collect(range(1, 2))->map(function () use ($setup) {
+        $user = User::factory()->create();
+        Membership::factory()->for($setup['organization'])->for($user)->create();
+
+        return $user;
+    });
+    actingAsAdmin($setup['admin']);
+
+    Livewire::test(Form::class)
+        ->set('organization_id', $setup['organization']->id)
+        ->set('newTeam', true)
+        ->set('new_team_name', 'Alapítók')
+        ->assertSee('Csapattagok')
+        ->call('addFirstMember', $outsiders[0]->email)
+        ->call('addMember', $outsiders[1]->id)
+        ->assertSet('peers', [$outsiders[0]->id => true, $outsiders[1]->id => true])
+        ->set('peers.'.$outsiders[1]->id, false)
+        ->call('addNewMember')
+        ->set('newMembers.0.last_name', 'Új')
+        ->set('newMembers.0.first_name', 'Ember')
+        ->set('newMembers.0.email', 'uj.ember@example.com')
+        ->call('addNewMember')
+        ->set('newMembers.1.email', 'masik@example.com')
+        ->set('newMembers.1.peer', false)
+        ->call('saveDraft')
+        ->assertHasNoErrors();
+
+    $main = MainDiagnosis::query()->sole();
+    $team = $main->diagnosis->team;
+    $newUser = User::query()->where('email', 'uj.ember@example.com')->sole();
+
+    expect($team->name)->toBe('Alapítók')
+        ->and($team->users()->pluck('users.id')->sort()->values()->all())
+        ->toEqualCanonicalizing([$setup['leader']->id, $outsiders[0]->id, $outsiders[1]->id, $newUser->id, User::query()->where('email', 'masik@example.com')->value('id')])
+        ->and($main->peers()->pluck('user_id')->all())->toEqualCanonicalizing([$outsiders[0]->id, $newUser->id])
+        ->and($newUser->memberships()->sole()->status)->toBe(MembershipStatus::Added)
+        ->and($newUser->name)->toBe('Új Ember');
+    Mail::assertNothingQueued();
+});
+
+it('adds users to an existing team on A1 and lists who is in it already', function () {
+    $setup = diagnosisTeam(peers: 1);
+    $outsider = User::factory()->create();
+    Membership::factory()->for($setup['organization'])->for($outsider)->create();
+    $inactive = User::factory()->create();
+    Membership::factory()->for($setup['organization'])->for($inactive)->create(['status' => MembershipStatus::Inactive]);
+    actingAsAdmin($setup['admin']);
+
+    Livewire::test(Form::class)
+        ->set('organization_id', $setup['organization']->id)
+        ->set('team_id', $setup['team']->id)
+        ->assertSee('Csapattagok')
+        ->assertSee('csapat vezető')
+        ->assertSee($setup['peers'][0]->name)
+        ->call('addMember', $inactive->id)
+        ->call('addMember', $setup['peers'][0]->id)
+        ->assertSet('addedMemberIds', [])
+        ->call('addMember', $outsider->id)
+        ->assertSet('addedMemberIds', [$outsider->id])
+        ->call('saveDraft')
+        ->assertHasNoErrors();
+
+    expect($setup['team']->users()->pluck('users.id')->all())->toContain($outsider->id)
+        ->and(MainDiagnosis::query()->sole()->peers()->pluck('user_id')->all())->toEqualCanonicalizing([$setup['peers'][0]->id, $outsider->id]);
+});
+
+it('refuses a new team member already in the organization, twice on the form or over the headcount limit', function () {
+    $setup = diagnosisTeam(peers: 1);
+    actingAsAdmin($setup['admin']);
+
+    Livewire::test(Form::class)
+        ->set('organization_id', $setup['organization']->id)
+        ->set('team_id', $setup['team']->id)
+        ->call('addNewMember')
+        ->set('newMembers.0.email', $setup['peers'][0]->email)
+        ->call('addNewMember')
+        ->set('newMembers.1.email', 'ketszer@example.com')
+        ->call('addNewMember')
+        ->set('newMembers.2.email', 'KETSZER@example.com')
+        ->call('saveDraft')
+        ->assertHasErrors(['newMembers.0.email', 'newMembers.1.email', 'newMembers.2.email']);
+
+    $setup['organization']->update(['headcount_limit' => 2]);
+
+    Livewire::test(Form::class)
+        ->set('organization_id', $setup['organization']->id)
+        ->set('team_id', $setup['team']->id)
+        ->call('addNewMember')
+        ->set('newMembers.0.email', 'sok@example.com')
+        ->call('saveDraft')
+        ->assertHasErrors(['newMembers']);
+
+    expect(MainDiagnosis::query()->count())->toBe(0)
+        ->and(User::query()->where('email', 'sok@example.com')->exists())->toBeFalse();
 });
 
 it('validates the subject, the team, the leader and the time window', function () {
