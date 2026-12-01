@@ -2,7 +2,7 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
-## 1.125 · – · 2026-12-01
+## 1.125 · 67043b0 · 2026-12-01
 
 Több vezetőnél a szervezet értékeit és a márkád alapját a „szervezet vezetője” címkés vezetők közösen hagyják jóvá (Trello: 04 · Admin felület – Diagnózisok, Luca visszajelzése; 08 · 8.6).
 
