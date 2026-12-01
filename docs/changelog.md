@@ -2,7 +2,7 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
-## 1.122 · – · 2026-12-01
+## 1.122 · 19b94cf · 2026-12-01
 
 Képességet csak a Képességek lépés szövegéből mérünk, az Értéktükörből soha. A diktálás nem fogad el a böngészőtől más anyagot, és a hosszabb szövegmezők nem ajánlanak fel korábbi szöveget (Trello: „Képességek bekérése BUG”, 2. kör).
 
