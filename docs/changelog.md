@@ -2,7 +2,7 @@
 
 A legfrissebb verzió van felül. Formátum: `## {verzió} · {commit-hash} · {commit dátuma}`.
 
-## 1.121 · – · 2026-12-01
+## 1.121 · 895abe5 · 2026-12-01
 
 Meghívó levelek: a tárgy és a szöveg szervezetenként átírható, az új Meghívók fülön.
 
